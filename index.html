@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Babeltap 바벨탑</title>
+<meta name="claude:search" content="바벨탑(Babeltap)은 세대마다 다른 말을 낱말퀴즈로 풀어 보는 모바일 프로토타입입니다. 10×10 판의 빈칸을 눌러 문제를 보고 단어를 통째로 입력한 뒤, 모든 칸을 채우면 정답을 확인합니다. 10대 신조어와 조부모 세대의 옛말·속담 퍼즐이 있고, 문제는 짧은 이야기 카드로 보여 줍니다. 세대별·상식 주제별로 난이도 별이 붙은 퍼즐 카드 목록에서 골라 풀고, 문제 카드에는 펜화 그림과 읽어 주기 버튼이 있으며, 회색조의 Apple식 화면입니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+/* VOICE: 조용하고 정갈한 Apple식 게임 화면
+   IDEA: 신문 낱말퀴즈 판을 그대로 손에 쥔 느낌
+   PICTURE: 10×10 퍼즐 판 자체
+   COLOUR/TYPE: 회색조 + 오류에만 시스템 레드 / SF·Apple SD Gothic Neo·Pretendard
+   LAYOUT: 상단 내비 → 판 → 하단 확인 버튼, 문제는 바텀 시트 */
+:root{color-scheme:light dark;
+--bg:light-dark(#eeedea,#0e0e0f);--paper:light-dark(#fbfbfa,#1c1c1e);--gridline:light-dark(#1d1d1f,#c7c7cc);--block:light-dark(#b9b9b9,#050505);--hl:light-dark(#e8e8e6,#2c2c2e);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#000,#fff);
+--ink2:light-dark(#6e6e73,#98989d);--ink3:light-dark(#aeaeb2,#636366);--line:light-dark(#d1d1d6,#38383a);
+--fill:light-dark(#e5e5ea,#2c2c2e);--dot:light-dark(#e3e3e8,#1f1f21);--red:light-dark(#ff3b30,#ff453a);
+--sheet:light-dark(rgba(255,255,255,.94),rgba(28,28,30,.94))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",Pretendard,"Noto Sans KR",sans-serif;letter-spacing:-.01em;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.app{max-width:460px;margin:0 auto;min-height:100%;position:relative}
+.screen{display:none;min-height:100dvh;flex-direction:column}.screen.on{display:flex}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;color:var(--ink)" aria-hidden="true"><defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="currentColor" stroke-width="1.3"/></pattern></defs></svg>
+<div class="app">
+
+<style>
+#start{align-items:center;justify-content:center;padding:calc(40px + env(safe-area-inset-top)) 28px calc(32px + env(safe-area-inset-bottom));text-align:center}
+.tower{display:grid;gap:5px;justify-items:center;margin-bottom:40px}
+.tower div{display:flex;gap:5px}
+.tower i{width:30px;height:30px;border-radius:8px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;font-style:normal;font-size:15px;font-weight:600;opacity:0;transform:translateY(-14px);animation:drop .5s cubic-bezier(.2,.8,.2,1) forwards}
+.tower i.k{background:var(--ink);color:var(--card);box-shadow:none}
+@keyframes drop{to{opacity:1;transform:none}}
+.mark{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.05;margin:0}
+.kr{margin:6px 0 0;font-size:17px;font-weight:600;letter-spacing:.3em;padding-left:.3em}
+.sub{color:var(--ink2);margin:14px 0 0;font-size:17px}
+.cta{margin-top:auto;width:100%;height:54px;border-radius:14px;background:var(--ink);color:var(--card);font-weight:600;font-size:17px;transition:transform .15s}
+.cta:active{transform:scale(.97)}
+.cta:disabled{background:var(--fill);color:var(--ink3);cursor:default}
+.spacer{flex:1}
+</style>
+<section id="start" class="screen on">
+  <div class="spacer"></div>
+  <div class="tower" aria-hidden="true">
+    <div><i class="k" style="animation-delay:1s">말</i></div>
+    <div><i style="animation-delay:.8s">갈</i><i style="animation-delay:.85s">등</i></div>
+    <div><i style="animation-delay:.5s">꾸</i><i class="k" style="animation-delay:.55s">안</i><i style="animation-delay:.6s">꾸</i></div>
+    <div><i style="animation-delay:.1s">정</i><i style="animation-delay:.15s">월</i><i style="animation-delay:.2s">초</i><i style="animation-delay:.25s">하</i><i style="animation-delay:.3s">루</i></div>
+  </div>
+  <h1 class="mark">Babeltap</h1>
+  <p class="kr">바벨탑</p>
+  <p class="sub">서로 다른 세대의 말을<br>낱말퀴즈로 다시 잇습니다</p>
+  <div class="spacer"></div>
+  <button class="cta" id="go">시작하기</button>
+</section>
+
+<style>
+#play{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.nav{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
+.nav .t{font-size:17px;font-weight:600}
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:22px}
+.icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.chip{height:32px;padding:0 12px;border-radius:16px;background:var(--fill);font-size:14px;font-weight:600;display:flex;align-items:center;gap:4px}
+.chip svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.6}
+.head{padding:6px 20px 14px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.head h2{margin:0;font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.head p{margin:6px 0 0;color:var(--ink2);font-size:15px}
+.pager{display:flex;gap:4px}
+.pager button{width:36px;height:36px;border-radius:18px;background:var(--card);display:grid;place-items:center;box-shadow:0 0 0 .5px var(--line)}
+.pager button:disabled{opacity:.35;cursor:default}
+.pager svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<style>
+#list{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.lhead{padding:6px 20px 16px}
+.lhead h2{margin:0;font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.lhead p{margin:6px 0 0;color:var(--ink2);font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 16px}
+.pc{background:var(--paper);border-radius:16px;padding:12px 10px 10px;text-align:left;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.04);transition:transform .15s}
+.pc:active{transform:scale(.96)}
+.pc svg.mini{width:100%;aspect-ratio:1;display:block}
+.pc .row{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.pc .nm{white-space:nowrap;font-size:14px;font-weight:700;letter-spacing:-.01em}
+.pc .stars{font-size:11px;letter-spacing:1px;color:var(--ink);white-space:nowrap}
+.pc .stars i{font-style:normal;color:var(--ink3)}
+.pc .st{font-size:11px;color:var(--ink2);min-height:14px}
+.pc.done .st{color:var(--ink);font-weight:700}
+.pc.lock{background:transparent;box-shadow:inset 0 0 0 1px var(--line);cursor:default}
+.pc.lock .nm,.pc.lock .st{color:var(--ink3)}
+</style>
+<section id="list" class="screen">
+  <nav class="nav">
+    <button class="icon" id="home" aria-label="처음으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="t">바벨탑</span>
+    <button class="chip" id="genChip" aria-label="주제 바꾸기"><span id="genLabel">주제 선택</span><svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg></button>
+  </nav>
+  <div class="lhead"><h2 id="listTitle">퍼즐</h2><p id="listMeta"></p></div>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section id="play" class="screen modern">
+  <nav class="nav">
+    <button class="icon" id="back" aria-label="목록으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="t" id="playCat">바벨탑</span>
+    <span class="icon" aria-hidden="true"></span>
+  </nav>
+  <div class="head">
+    <div><h2 id="boardTitle">퍼즐 1</h2><p id="boardMeta">단어 7개</p></div>
+  </div>
+
+<style>
+.boardwrap{padding:0 16px}
+.board{padding:8px 4px}
+.grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:0}
+.sq{aspect-ratio:1;position:relative;display:grid;place-items:center;border:0 solid var(--gridline)}
+.sq.bt{border-top-width:1px}.sq.bl{border-left-width:1px}.sq.br{border-right-width:1px}.sq.bb{border-bottom-width:1px}
+.paper .board{background:var(--paper);border:1.5px solid var(--gridline);padding:0;border-radius:2px}
+.paper .sq.e{background:var(--block)}
+.sq.c{font-size:clamp(15px,4.6vw,20px);font-weight:600;background:var(--paper);transition:background .2s}
+.sq.c .n,.sq.c .ch{transition:opacity .3s}
+.modern .grid:not(.shown) .sq.c{border-color:transparent;background:transparent}
+.paper .grid:not(.shown) .sq.c{background:var(--block)}
+.grid.shown .sq.c{animation:reveal .45s ease-out both;animation-delay:calc(var(--i) * 26ms)}
+.modern .grid.shown .sq.c{animation-name:pop}
+@keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@keyframes reveal{from{background:var(--block)}to{background:var(--paper)}}
+.grid.static .sq.c{animation:none}
+.sq.c .n{position:absolute;top:2px;left:3px;font-size:9px;font-weight:700;color:var(--ink);line-height:1}
+.sq.c.word{background:var(--hl)}
+.sq.c.cur::before{content:"";position:absolute;inset:1px;box-shadow:inset 0 0 0 2px var(--ink);pointer-events:none}
+.sq.c.pv .ch{color:var(--ink2)}
+.sq.c.bad .ch{color:var(--red)}
+.sq.c.bad::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--red)}
+.sq.c.ok{background:var(--ink);color:var(--paper)}
+.sq.c.ok .n{color:var(--ink3)}
+.stylebar{display:flex;justify-content:center;align-items:center;gap:10px;margin:14px 0 0;font-size:13px;color:var(--ink2)}
+.seg2{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:2px}
+.seg2 button{height:28px;padding:0 12px;border-radius:7px;font-size:13px;font-weight:600;color:var(--ink2)}
+.seg2 button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.legend{display:flex;justify-content:center;gap:16px;margin:14px 0 0;color:var(--ink2);font-size:13px}
+.legend[hidden],.tip[hidden]{display:none}
+.legend b{font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:50%;background:var(--red)}
+.tip{color:var(--ink2);font-size:15px;text-align:center;margin:18px 24px 0}
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:4;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
+.bottom .in{max-width:428px;margin:0 auto}
+.count{text-align:center;color:var(--ink2);font-size:13px;margin-bottom:8px;font-variant-numeric:tabular-nums}
+</style>
+  <div class="boardwrap">
+    <div class="board"><div class="grid" id="grid" role="grid" aria-label="낱말퀴즈 판"></div></div>
+    <div class="legend" id="legend" hidden><b><i></i>틀린 칸 — 눌러서 힌트와 함께 다시 풀기</b></div>
+    <p class="tip" id="tip">빈칸을 누르면 문제가 나와요</p>
+  </div>
+  <div class="bottom"><div class="in">
+    <div class="count" id="count">0 / 0칸 채움</div>
+    <button class="cta" id="check" disabled>정답 확인</button>
+  </div></div>
+</section>
+
+<style>
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .3s}
+.scrim.on{opacity:1;pointer-events:auto}
+.modal{position:fixed;left:50%;top:50%;z-index:21;width:min(360px,calc(100% - 32px));max-height:calc(100dvh - 48px);overflow:auto;background:var(--sheet);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border-radius:24px;padding:24px 16px 16px;transform:translate(-50%,-46%) scale(.96);opacity:0;pointer-events:none;transition:transform .35s cubic-bezier(.2,.9,.3,1),opacity .25s}
+.modal.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+.modal h3{margin:0 8px 4px;font-size:22px;font-weight:700;letter-spacing:-.02em;text-align:center}
+.modal .d{margin:0 8px 18px;color:var(--ink2);font-size:15px;text-align:center}
+.list{background:var(--card);border-radius:14px;overflow:hidden}
+.opt{width:100%;display:flex;align-items:center;gap:12px;padding:11px 14px;min-height:56px;text-align:left;position:relative}
+.opt+.opt::before{content:"";position:absolute;top:0;left:14px;right:0;height:.5px;background:var(--line)}
+.opt .tx{flex:1}
+.opt .a{font-size:16px;font-weight:600;display:block}
+.opt .b{font-size:13px;color:var(--ink2);display:block;margin-top:1px}
+.opt .s{font-size:12px;color:var(--ink3);white-space:nowrap}
+.opt[aria-disabled=true]{cursor:default}.opt[aria-disabled=true] .a{color:var(--ink3)}
+.radio{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink3);flex:none;display:grid;place-items:center}
+.opt[aria-checked=true] .radio{background:var(--ink);box-shadow:none}
+.opt[aria-checked=true] .radio::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--card)}
+.list.rnd{margin-top:10px}
+.grp{margin:14px 14px 6px;font-size:13px;color:var(--ink2);font-weight:600}
+.modal{max-height:calc(100dvh - 32px)}
+.modal .cta{margin-top:16px}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="modal" id="genModal" role="dialog" aria-modal="true" aria-labelledby="genH">
+  <h3 id="genH">무엇을 풀어볼까요?</h3>
+  <p class="d">세대의 말이나 상식 주제를 골라 보세요</p>
+  <p class="grp">세대</p>
+  <div class="list" id="genList" role="radiogroup"></div>
+  <p class="grp">상식</p>
+  <div class="list" id="gkList" role="radiogroup"></div>
+  <div class="list rnd" id="rndList" role="radiogroup"></div>
+  <button class="cta" id="genOk" disabled>확인</button>
+</div>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;max-width:460px;margin:0 auto;background:var(--bg);border-radius:22px 22px 0 0;padding:8px 20px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.9,.3,1);box-shadow:0 -8px 40px rgba(0,0,0,.12)}
+.sheet.on{transform:translateY(var(--kb,0px))}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--ink3);margin:0 auto 12px;opacity:.6}
+.qhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;min-height:32px}
+.seg{display:none;background:var(--fill);border-radius:9px;padding:2px;gap:2px}
+.seg.on{display:flex}
+.seg button{height:28px;padding:0 12px;border-radius:7px;font-size:13px;font-weight:600;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.close{width:30px;height:30px;border-radius:15px;background:var(--fill);display:grid;place-items:center;margin-left:auto}
+.close svg{width:12px;height:12px;stroke:var(--ink2);stroke-width:2.6;stroke-linecap:round}
+.qcard{background:var(--paper);border-radius:18px;padding:22px 22px 20px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.06);margin-bottom:14px;max-height:42dvh;overflow:auto}
+.qcard{position:relative}
+.speak{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;color:var(--ink2)}
+.speak svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.speak[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.speak[hidden]{display:none}
+.qic{width:84px;height:84px;margin:4px auto 10px}
+.qic svg,.ic{width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.qic .f{fill:var(--ink)}.qic .h{fill:url(#hatch)}
+.qno{width:46px;height:46px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;margin:0 auto 10px;font-size:19px;font-weight:700}
+.qlabel{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--ink2);margin:0 0 12px}
+.clue{font-size:16px;line-height:1.65;margin:0;text-wrap:pretty;word-break:keep-all}
+.hint{display:none;border-top:1px dashed var(--line);margin-top:16px;padding-top:12px;font-size:15px;line-height:1.5;word-break:keep-all}
+.hint.on{display:block}
+.hint b{display:block;font-size:12px;color:var(--ink2);font-weight:700;letter-spacing:.06em;margin-bottom:4px}
+.slots{display:flex;gap:6px;margin-bottom:12px;justify-content:center}
+.slots span{width:34px;height:34px;border:1px solid var(--line);display:grid;place-items:center;font-weight:600;background:var(--paper)}
+.slots span.f{border-color:var(--ink)}
+.slots span.g{color:var(--ink3)}
+.field input::placeholder{color:var(--ink3);letter-spacing:.1em}
+.row{display:flex;gap:8px}
+.field{flex:1;position:relative}
+.field input{width:100%;height:50px;border-radius:12px;border:0;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);padding:0 64px 0 14px;font:inherit;font-size:18px;color:var(--ink);outline:none;transition:box-shadow .15s}
+.field input:focus{box-shadow:inset 0 0 0 2px var(--ink)}
+.field.err input{box-shadow:inset 0 0 0 2px var(--red)}
+.field .len{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.field.err .len{color:var(--red);font-weight:600}
+.enter{height:50px;padding:0 18px;border-radius:12px;background:var(--ink);color:var(--card);font-weight:600}
+.enter:disabled{background:var(--fill);color:var(--ink3);cursor:default}
+.msg{min-height:20px;font-size:13px;color:var(--red);margin:8px 2px 0}
+.msg.mute{color:var(--ink2)}
+</style>
+<div class="scrim" id="sheetScrim" style="z-index:30;background:rgba(0,0,0,.12)"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="clue">
+  <div class="grab"></div>
+  <div class="qhead">
+    <div class="seg" id="seg" role="group" aria-label="방향 바꾸기"><button type="button" data-d="A">가로</button><button type="button" data-d="D">세로</button></div>
+    <button class="close" id="sheetClose" aria-label="닫기"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+  </div>
+  <div class="qcard">
+    <button class="speak" id="speak" type="button" aria-label="문제 읽어 주기" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg></button>
+    <div class="qic" id="qic" aria-hidden="true"></div>
+    <span id="qnum" hidden>1</span>
+    <p class="qlabel" id="qdir">가로 · 4글자</p>
+    <p class="clue" id="clue"></p>
+    <div class="hint" id="hint"><b>추가 힌트</b><span id="hintTx"></span></div>
+  </div>
+  <div class="slots" id="slots" aria-hidden="true"></div>
+  <form class="row" id="form" autocomplete="off">
+    <label class="field" id="field"><input id="ans" type="text" inputmode="text" lang="ko" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="정답 입력"><span class="len" id="len">0/4</span></label>
+    <button class="enter" id="enter" type="submit" disabled>입력</button>
+  </form>
+  <p class="msg mute" id="msg"></p>
+</div>
+
+<style>
+.done{text-align:center;padding:28px 20px 18px}
+.cta[hidden]{display:none}
+.cta.ghost{background:transparent;color:var(--ink);margin-top:6px}
+.done .big{width:64px;height:64px;border-radius:32px;background:var(--ink);color:var(--card);display:grid;place-items:center;margin:0 auto 14px}
+.done .big svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<div class="modal" id="doneModal" role="dialog" aria-modal="true" aria-labelledby="doneH">
+  <div class="done">
+    <div class="big"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h3 id="doneH">모두 맞혔어요</h3>
+    <p class="d" id="doneD" style="margin-bottom:0">한 층을 더 쌓았어요</p>
+  </div>
+  <button class="cta" id="doneNext">다음 퍼즐</button>
+  <button class="cta ghost" id="doneList">목록으로</button>
+</div>
+
+</div>
+<script>
+{
+const DATA={"teen": [{"entries": [{"n": 1, "dir": "A", "r": 2, "c": 5, "answer": "갑통알", "clue": "용돈 받은 지 딱 일주일. 편의점에 들렀다가 통장 앱을 연 민지가 비명을 질렀어요. \"잔액 3,200원?!\" 그 자리에서 아르바이트 공고를 찾기 시작한 이 마음을 세 글자로?", "hint": "'갑자기 통장 보니 알바해야겠다'"}, {"n": 1, "dir": "D", "r": 2, "c": 5, "answer": "갑분싸", "clue": "다 같이 깔깔 웃던 단톡방. 누군가 \"근데 내일 수행평가인 거 알지?\" 한마디에 모두 조용해졌어요. 이렇게 분위기가 순식간에 얼어붙는 순간을 뭐라고 할까요?", "hint": "'갑자기 분위기 싸해짐'"}, {"n": 2, "dir": "D", "r": 2, "c": 7, "answer": "알잘딱깔센", "clue": "조별과제 PPT를 맡은 친구가 말하지 않아도 표지, 목차, 발표 대본까지 깔끔하게 끝내 왔어요. 모두가 감탄하며 외친 다섯 글자는?", "hint": "다섯 글자. '알아서 잘 딱 깔끔하고 센스 있게'"}, {"n": 3, "dir": "A", "r": 4, "c": 3, "answer": "핵인싸", "clue": "전학 온 지 사흘 만에 반 전체와 친해지고 축제 사회까지 맡은 지우. 친구가 많은 수준을 훌쩍 넘어선 이런 사람을 부르는 말은?", "hint": "'핵' + 인사이더(insider)를 줄인 말"}, {"n": 3, "dir": "D", "r": 4, "c": 3, "answer": "핵노잼", "clue": "잔뜩 기대하고 본 영화가 두 시간 내내 하품만 나왔어요. 극장을 나서며 친구에게 남긴 한 줄 평. \"이거 진짜 ○○○이야.\"", "hint": "폭탄급 강조어 + '노잼'"}, {"n": 4, "dir": "A", "r": 5, "c": 1, "answer": "혼코노", "clue": "시험이 끝난 날, 친구들은 모두 학원에 갔어요. 혼자 남은 서윤이는 동전 몇 개를 들고 작은 노래방 부스에 들어가 마음껏 불렀죠. 이 혼자만의 힐링을 세 글자로?", "hint": "'혼자 코인 노래방'"}, {"n": 4, "dir": "D", "r": 5, "c": 1, "answer": "혼밥", "clue": "점심시간, 친구들이 모두 동아리 모임에 갔어요. 그래도 괜찮아요. 요즘은 혼자 먹는 밥도 자연스러운 일이니까요. 이걸 두 글자로 줄이면?", "hint": "'혼자 밥 먹기'"}], "stars": 1}, {"entries": [{"n": 1, "dir": "D", "r": 0, "c": 5, "answer": "원영적사고", "clue": "비 오는 날 우산을 두고 나왔는데 친구가 예쁜 우산을 빌려줬어요. \"완전 럭키비키잖아!\" 한 아이돌처럼 무슨 일이든 좋은 쪽으로 뒤집는 이 생각법은?", "hint": "그룹 아이브(IVE) 멤버의 이름 + '○○적 사고'"}, {"n": 2, "dir": "A", "r": 2, "c": 1, "answer": "테토남", "clue": "헬스장이 제2의 집이고, 좋아하는 사람에게는 고민 없이 직진하는 스타일. 요즘 친구들은 남성 호르몬 이름을 따서 이런 남자 유형을 이렇게 불러요.", "hint": "남성 호르몬 '테스토스테론'의 앞 글자 + '남'"}, {"n": 3, "dir": "D", "r": 2, "c": 3, "answer": "남사친", "clue": "어릴 때부터 같은 아파트에 살아 서로 흑역사까지 다 아는 사이. 연애 감정은 전혀 없는 '남자'인 친구를 줄여서?", "hint": "'남자 사람 친구'"}, {"n": 4, "dir": "A", "r": 3, "c": 3, "answer": "사바사", "clue": "\"떡볶이는 무조건 밀떡이지!\" \"아니, 쌀떡이지!\" 끝나지 않는 논쟁 끝에 한 친구가 정리했어요. \"그건 ○○○야.\" 사람마다 다르다는 뜻이에요.", "hint": "'사람 바이(by) 사람'"}, {"n": 5, "dir": "D", "r": 3, "c": 7, "answer": "무물", "clue": "인스타 스토리에 질문 상자를 올리며 쓰는 말. \"심심한데 ○○ 받아요~\" 아무거나 물어보라는 뜻의 두 글자는?", "hint": "'무엇이든 물어보세요'"}, {"n": 6, "dir": "A", "r": 4, "c": 1, "answer": "여사친", "clue": "같은 학원에 다니며 숙제도 같이 하는 편한 친구. 연애 감정은 없는 '여자'인 친구를 줄여서?", "hint": "'여자 사람 친구'"}, {"n": 7, "dir": "D", "r": 4, "c": 2, "answer": "사이다", "clue": "급식 줄에 새치기한 친구에게 반장이 또박또박 한마디 했어요. 답답했던 속이 뻥 뚫리는 이 통쾌함, 톡 쏘는 음료에 빗대면?", "hint": "톡 쏘는 탄산음료 이름"}, {"n": 8, "dir": "A", "r": 4, "c": 5, "answer": "고인물", "clue": "게임 출시 때부터 5년째 한 게임만 해 온 사촌 형. 숨겨진 공략까지 다 꿰고 있어요. 흐르지 않고 한자리에 머문 물에 빗댄 이 말은?", "hint": "흐르지 않고 '고여 있는 물'"}, {"n": 9, "dir": "D", "r": 4, "c": 6, "answer": "인싸", "clue": "쉬는 시간마다 주변에 친구들이 몰려드는 사람. 어디서나 잘 어울리는 이런 사람을 두 글자로?", "hint": "'인사이더(insider)'를 줄인 말"}, {"n": 10, "dir": "A", "r": 6, "c": 2, "answer": "다꾸", "clue": "새 학기 다이어리에 스티커를 붙이고 마스킹테이프를 두르고 색연필로 꾸미는 취미. 두 글자로 줄이면?", "hint": "'다이어리 꾸미기'"}, {"n": 11, "dir": "D", "r": 6, "c": 3, "answer": "꾸안꾸", "clue": "후드티에 청바지만 입은 것 같은데 은근히 멋있는 친구. 힘준 티는 안 나는데 분명 신경 쓴 이 스타일은?", "hint": "'꾸민 듯 안 꾸민 듯'"}, {"n": 12, "dir": "A", "r": 8, "c": 2, "answer": "폰꾸", "clue": "새 휴대폰을 사자마자 케이스에 키링, 스티커까지 붙여 세상에 하나뿐인 폰으로 만들었어요. 이 취미를 두 글자로?", "hint": "'폰 꾸미기'"}], "stars": 2}, {"entries": [{"n": 1, "dir": "A", "r": 0, "c": 2, "answer": "오운완", "clue": "학원 끝나고 줄넘기 천 개를 해낸 날. 땀범벅 인증샷을 올리며 붙인 해시태그 세 글자는?", "hint": "'오늘 운동 완료'"}, {"n": 1, "dir": "D", "r": 0, "c": 2, "answer": "오히려좋아", "clue": "소풍날 비가 와서 일정이 실내 영화관으로 바뀌었어요. 그런데 다들 더 신이 났죠. 계획이 틀어졌는데 더 잘된 것 같을 때 외치는 다섯 글자는?", "hint": "'오히려' + '좋아'"}, {"n": 2, "dir": "D", "r": 1, "c": 6, "answer": "제곧내", "clue": "단톡방에 '내일 체육복 챙겨'라는 제목의 글이 올라왔어요. 본문엔 아무것도 없고요. 제목만 봐도 할 말이 다 끝난 글을 뭐라고 할까요?", "hint": "'제목이 곧 내용'"}, {"n": 3, "dir": "D", "r": 2, "c": 4, "answer": "완내스", "clue": "쇼핑몰을 넘기다 한눈에 꽂힌 운동화. \"와, 이거 ○○○야!\" 내 취향에 딱 맞는다는 세 글자는?", "hint": "'완전 내 스타일'"}, {"n": 4, "dir": "A", "r": 3, "c": 4, "answer": "내돈내산", "clue": "유튜버가 영상 첫머리에서 강조했어요. \"협찬 아니에요. 진짜 제 용돈으로 산 거예요!\" 솔직 후기임을 알리는 네 글자는?", "hint": "'내 돈 주고 내가 산'"}, {"n": 5, "dir": "A", "r": 4, "c": 2, "answer": "아자스", "clue": "친구가 매점에서 내 몫까지 빵을 사 왔어요. 가볍게 웃으며 건네는 고맙다는 말, 일본어 인사를 줄인 세 글자는?", "hint": "'아리가토 고자이마스'를 빠르게 줄여 보세요"}, {"n": 6, "dir": "D", "r": 4, "c": 3, "answer": "자만추", "clue": "\"소개팅은 어색해서 싫어. 동아리 하다가 자연스럽게 만나고 싶어.\" 이런 연애관을 줄인 세 글자는?", "hint": "'자연스러운 만남 추구'"}, {"n": 7, "dir": "D", "r": 5, "c": 1, "answer": "오저치고", "clue": "금요일 밤, 가족 단톡방에 동생이 올린 네 글자. 오늘 저녁 메뉴를 치킨으로 정하자는 외침은?", "hint": "'오늘 저녁 치킨 고(GO)'"}, {"n": 8, "dir": "A", "r": 6, "c": 1, "answer": "저메추", "clue": "퇴근하신 엄마가 \"오늘 뭐 먹지?\" 고민하실 때 단톡방에 \"○○○ 좀!\" 저녁 메뉴를 골라 달라는 세 글자는?", "hint": "'저녁 메뉴 추천'의 첫 글자만"}, {"n": 9, "dir": "A", "r": 8, "c": 1, "answer": "고구마", "clue": "드라마 주인공이 오해를 풀 기회를 번번이 놓쳐요. 보는 내내 가슴이 꽉 막힌 듯 답답할 때, 목이 메는 간식에 빗대 하는 말은?", "hint": "목이 메는 간식 이름. '사이다'의 반대"}, {"n": 10, "dir": "D", "r": 8, "c": 3, "answer": "마상", "clue": "친구가 별생각 없이 던진 농담에 마음이 콕 찔렸어요. \"나 방금 ○○ 입었어….\" 마음의 상처를 두 글자로?", "hint": "'마음의 상처'"}], "stars": 2}], "grand": [{"entries": [{"n": 1, "dir": "D", "r": 0, "c": 5, "answer": "쥐불놀이", "clue": "정월 대보름 밤, 아이들은 깡통에 구멍을 뚫고 숯불을 담아 빙글빙글 돌렸어요. 논두렁에 불을 놓아 해충과 들쥐를 쫓던 이 놀이는?", "hint": "들쥐를 쫓는 '쥐불' + 놀이"}, {"n": 2, "dir": "A", "r": 1, "c": 3, "answer": "화롯불", "clue": "겨울밤 할머니 방 한가운데엔 숯불을 담은 그릇이 놓여 있었어요. 거기에 밤이나 고구마를 묻어 구워 먹곤 했죠. 이 불을 뭐라고 했을까요?", "hint": "숯불을 담아 두는 그릇 '화로' + 불"}, {"n": 2, "dir": "D", "r": 1, "c": 3, "answer": "화수분", "clue": "옛이야기 속 신기한 단지. 돈을 넣으면 꺼내도 꺼내도 계속 나왔대요. 그래서 씀씀이가 끝없는 사람에게 \"네 지갑이 ○○○이냐?\"라고 했답니다.", "hint": "옛이야기 속 마르지 않는 단지"}, {"n": 3, "dir": "A", "r": 2, "c": 1, "answer": "엿장수", "clue": "골목에 철컥철컥 가위 소리가 울리면 아이들은 헌 고무신과 빈 병을 들고 뛰어나갔어요. 엿을 얼마나 줄지는 이 사람 마음이었죠. 그래서 생긴 말, \"○○○ 마음대로\"", "hint": "가위를 철컥이며 엿을 팔던 사람"}, {"n": 4, "dir": "A", "r": 3, "c": 5, "answer": "이웃사촌", "clue": "명절에 만나는 친척보다 더 자주 얼굴을 보는 옆집 아주머니. 김장도 같이 하고 반찬도 나눠 먹어요. 가까이 사는 이웃이 친척만큼 가깝다는 이 말은?", "hint": "'이웃' + 아버지 형제의 자녀를 부르는 말"}, {"n": 5, "dir": "D", "r": 3, "c": 7, "answer": "사랑방", "clue": "할아버지가 손님을 맞고 동네 어르신들과 장기를 두던 바깥채의 방. 집주인 남자가 머물며 손님을 대접하던 이 방은?", "hint": "'사랑채'에 있던 방. 첫 글자는 '사'"}, {"n": 6, "dir": "A", "r": 5, "c": 6, "answer": "다방", "clue": "할아버지가 할머니를 처음 만난 곳. 음악이 흐르고, 노른자를 띄운 쌍화차를 팔던 옛 찻집을 두 글자로?", "hint": "'차(茶)' + 방"}, {"n": 6, "dir": "D", "r": 5, "c": 6, "answer": "다듬이", "clue": "밤이면 또닥또닥 방망이 소리가 담을 넘었어요. 빨래한 옷감을 돌 위에 올려 두드려 반듯하게 펴던 이 일은?", "hint": "옷감을 '다듬다'에서 나온 말. 돌과 방망이를 썼어요"}, {"n": 7, "dir": "D", "r": 7, "c": 0, "answer": "장독대", "clue": "할머니 집 마당 한쪽, 볕 잘 드는 자리에 크고 작은 항아리가 줄지어 있었어요. 된장·간장·고추장을 익히던 이곳은?", "hint": "'장독' + 받침대"}, {"n": 8, "dir": "A", "r": 7, "c": 2, "answer": "고무줄놀이", "clue": "운동장에서 두 친구가 줄을 잡고, 한 명이 노래에 맞춰 폴짝폴짝 넘었어요. 발목 높이에서 머리 높이까지! 이 놀이는?", "hint": "잘 늘어나는 '줄' + 놀이"}, {"n": 8, "dir": "D", "r": 7, "c": 2, "answer": "고드름", "clue": "한겨울 아침, 처마 끝에 뾰족한 얼음 막대가 주렁주렁 매달렸어요. 아이들은 이걸 꺾어 칼싸움을 하며 놀았죠. 이 얼음은?", "hint": "물이 흘러내리다 그대로 얼어붙은 것. 첫 글자는 '고'"}, {"n": 9, "dir": "A", "r": 9, "c": 0, "answer": "대보름", "clue": "새해 첫 보름달이 뜨는 음력 1월 15일. 부럼을 깨물고 오곡밥을 먹으며 한 해 건강을 빌던 날은?", "hint": "'큰' + 보름"}], "stars": 2}, {"entries": [{"n": 1, "dir": "D", "r": 0, "c": 2, "answer": "바가지", "clue": "관광지에서 평소 5천 원짜리 국수를 2만 원이나 받았어요. 이렇게 값을 터무니없이 비싸게 받을 때 \"○○○ 썼다\"고 하죠.", "hint": "박을 반으로 쪼개 만든 그릇"}, {"n": 2, "dir": "A", "r": 0, "c": 4, "answer": "아랫목", "clue": "온돌방에서 아궁이와 가장 가까워 제일 따끈한 자리. 늦게 오시는 아버지 밥그릇을 이불 속 이 자리에 묻어 두곤 했어요.", "hint": "방의 '아래쪽' + 자리를 뜻하는 '목'"}, {"n": 2, "dir": "D", "r": 0, "c": 4, "answer": "아궁이", "clue": "새벽마다 할머니는 부엌에 쪼그려 앉아 장작을 넣고 불을 지폈어요. 밥도 짓고 방도 데우던 이 불구멍은?", "hint": "부뚜막 아래, 장작을 넣던 곳"}, {"n": 3, "dir": "D", "r": 0, "c": 6, "answer": "목구멍이포도청", "clue": "흉년에 굶주린 사람이 남의 곡식에 손을 댔어요. \"먹고살자니 어쩔 수 없었소….\" 살기 위해서라면 못 할 짓도 하게 된다는 일곱 글자 속담은?", "hint": "'포도청'은 조선 시대에 도둑을 잡던 관청이에요"}, {"n": 4, "dir": "A", "r": 2, "c": 1, "answer": "부지깽이", "clue": "아궁이 불을 들쑤시고 장작을 밀어 넣던 막대기. \"가을에는 ○○○○도 덤빈다\"는 속담처럼, 바쁜 철엔 이것까지 일손을 거든다고 했어요.", "hint": "불을 헤집던 부엌 막대기. 네 글자"}, {"n": 4, "dir": "D", "r": 2, "c": 1, "answer": "부뚜막", "clue": "아궁이 위로 솥을 걸어 둔 평평한 턱. \"얌전한 고양이 ○○○에 먼저 올라간다\"는 속담에도 나와요.", "hint": "부엌 아궁이 위에 흙과 돌로 쌓은 자리"}, {"n": 5, "dir": "D", "r": 2, "c": 8, "answer": "공기놀이", "clue": "작은 돌 다섯 개를 던져 올리고 바닥의 돌을 집어 낚아채는 놀이. 쉬는 시간마다 책상 위에서 꺾기 점수를 겨뤘죠.", "hint": "돌 다섯 개로 하는 '○○' + 놀이"}, {"n": 6, "dir": "A", "r": 3, "c": 5, "answer": "팽이치기", "clue": "꽁꽁 언 논바닥 위에서 나무로 깎은 것을 채찍으로 탁탁 쳐서 누가 오래 돌리나 겨루던 겨울 놀이는?", "hint": "뱅글뱅글 도는 장난감 + 치기"}, {"n": 7, "dir": "A", "r": 4, "c": 1, "answer": "막걸리", "clue": "모내기 날, 논둑에서 새참과 함께 돌던 뽀얀 술. 쌀로 빚어 막 걸러 냈다고 붙은 이름은?", "hint": "'막' + '거르다'"}, {"n": 8, "dir": "D", "r": 5, "c": 4, "answer": "대청마루", "clue": "한옥 한가운데, 방과 방 사이에 나무판을 깐 넓은 마루. 여름이면 온 가족이 여기 모여 수박을 먹었어요.", "hint": "집 가운데 있는 큰 '대청' + 마루"}, {"n": 9, "dir": "A", "r": 6, "c": 3, "answer": "흥청망청", "clue": "복권에 당첨된 사람이 몇 달 만에 그 돈을 다 써 버렸대요. 아끼지 않고 마구 쓰는 이런 모습을 네 글자로?", "hint": "연산군 때 뽑아 들인 기생 '흥청'에서 나왔다는 설이 있어요"}, {"n": 10, "dir": "A", "r": 8, "c": 3, "answer": "도루묵", "clue": "며칠 동안 쌓은 모래성이 파도 한 번에 다 무너졌어요. 애쓴 일이 헛수고가 됐을 때 \"말짱 ○○○\"", "hint": "겨울 동해에서 잡히는 생선 이름"}], "stars": 3}, {"entries": [{"n": 1, "dir": "A", "r": 1, "c": 4, "answer": "한가위", "clue": "추석의 또 다른 이름. 둥근 보름달 아래 송편을 빚으며 \"더도 말고 덜도 말고 ○○○만 같아라\"고 했죠.", "hint": "'크다'는 뜻의 '한' + 8월 보름을 뜻하는 '가위'"}, {"n": 2, "dir": "D", "r": 1, "c": 5, "answer": "가마니", "clue": "추수가 끝나면 짚으로 짠 커다란 자루에 쌀을 담아 곳간에 쌓았어요. \"쌀 한 ○○○\" 하고 세던 이것은?", "hint": "짚을 엮어 만든 큰 자루"}, {"n": 3, "dir": "A", "r": 2, "c": 1, "answer": "구들장", "clue": "아궁이 불길이 방바닥 밑을 지나가며 데우는 넓적한 돌. 온돌을 만드는 이 돌은?", "hint": "온돌을 뜻하는 '구들' + 넓적한 판 '장'"}, {"n": 3, "dir": "D", "r": 2, "c": 1, "answer": "구슬치기", "clue": "주머니가 불룩하도록 유리알을 모아 다니던 아이들. 땅에 구멍을 파고 튕겨 맞혀 따먹던 놀이는?", "hint": "동그란 유리알 + 치기"}, {"n": 4, "dir": "D", "r": 2, "c": 3, "answer": "장터", "clue": "닷새마다 장이 서는 날, 엿장수와 약장수가 북적이던 곳. 시장이 서는 자리를 두 글자로?", "hint": "'장' + 자리를 뜻하는 '터'"}, {"n": 5, "dir": "A", "r": 3, "c": 3, "answer": "터무니없다", "clue": "\"우리 집 강아지가 말을 한다니까!\" 친구의 말이 도무지 근거가 없을 때 쓰는 다섯 글자는?", "hint": "'터무니'는 집터를 잡았던 자취"}, {"n": 6, "dir": "D", "r": 3, "c": 7, "answer": "다락방", "clue": "부엌 위로 작은 사다리를 타고 올라가던 비밀 공간. 할머니가 곶감을 숨겨 두던 이 방은?", "hint": "부엌 위에 만든 '다락' + 방"}, {"n": 7, "dir": "D", "r": 4, "c": 9, "answer": "곳간", "clue": "곡식이 가득 차야 마음도 넉넉해진대요. \"○○에서 인심 난다.\" 곡식과 물건을 쌓아 두던 창고는?", "hint": "두 글자. 창고의 옛말"}, {"n": 8, "dir": "A", "r": 5, "c": 0, "answer": "제기차기", "clue": "엽전에 한지를 꽂아 만든 것을 발로 툭툭 차올리며 몇 번 찼는지 세던 설날 놀이는?", "hint": "엽전과 한지로 만든 '○○' + 차기"}, {"n": 9, "dir": "D", "r": 5, "c": 2, "answer": "차례상", "clue": "설과 추석 아침, 조상께 올리던 음식 상. 무엇을 어디에 놓을지를 두고 집집마다 말이 많았죠.", "hint": "명절에 지내는 의식 '차례' + 상"}, {"n": 10, "dir": "A", "r": 5, "c": 7, "answer": "방앗간", "clue": "추수한 벼를 찧고, 명절 앞이면 가래떡을 뽑던 곳. \"참새가 ○○○을 그저 지나랴\"는 속담도 있어요.", "hint": "곡식을 찧는 '방아' + 곳을 뜻하는 '간'"}, {"n": 11, "dir": "A", "r": 7, "c": 2, "answer": "상투", "clue": "결혼한 남자가 머리카락을 끌어올려 정수리에 틀어 감던 머리 모양. 1895년 단발령 때 많은 사람이 이걸 지키려 했어요.", "hint": "어른 남자가 틀어 올린 머리. 두 글자"}], "stars": 2}], "society": [{"entries": [{"n": 1, "dir": "A", "r": 0, "c": 1, "answer": "재난문자", "clue": "수업 중 갑자기 모든 휴대폰이 동시에 '삐익—' 울렸어요. 화면엔 '호우 경보, 하천 접근 금지'. 위험이 닥칠 때 정부가 휴대폰으로 보내는 이 알림은?", "hint": "재난을 알리는 휴대폰 문자"}, {"n": 1, "dir": "D", "r": 0, "c": 1, "answer": "재활용", "clue": "다 마신 페트병의 라벨을 떼고 깨끗이 헹궈 내놓았더니, 언젠가 운동복으로 다시 태어난대요. 버린 물건을 다시 쓰는 이 일은?", "hint": "다시 '재' + 쓸 '활용'"}, {"n": 2, "dir": "D", "r": 0, "c": 4, "answer": "자원봉사", "clue": "주말마다 유기견 보호소에서 산책을 시키는 언니. 돈을 받지 않고 스스로 남을 돕는 이 활동은?", "hint": "스스로 원해서(자원) 남을 돕는(봉사) 일"}, {"n": 3, "dir": "D", "r": 0, "c": 6, "answer": "개인정보", "clue": "회원가입 창에 이름, 전화번호, 주소를 적으라고 해요. 함부로 새어 나가면 안 되는, 나를 알아볼 수 있는 이 정보들은?", "hint": "'개인' + 정보"}, {"n": 4, "dir": "A", "r": 1, "c": 6, "answer": "인구절벽", "clue": "한 해에 태어나는 아이가 크게 줄어, 일할 나이의 인구가 낭떠러지처럼 뚝 떨어지는 현상을 네 글자로?", "hint": "사람 수(인구) + 깎아지른 낭떠러지(절벽)"}, {"n": 5, "dir": "A", "r": 3, "c": 4, "answer": "사회보장", "clue": "아프거나 일자리를 잃거나 나이 들어 일하기 어려울 때, 나라가 기본적인 생활을 지켜 주는 제도를 통틀어 뭐라고 할까요?", "hint": "국민연금·건강보험 같은 제도를 묶어 부르는 말"}, {"n": 6, "dir": "D", "r": 3, "c": 7, "answer": "장애인", "clue": "지하철역 엘리베이터와 점자 블록, 경사로는 몸이 불편한 사람도 함께 다닐 수 있게 만든 시설이에요. 이분들을 부르는 바른 말은?", "hint": "세 글자. 몸이나 마음에 장애가 있는 사람"}, {"n": 7, "dir": "D", "r": 4, "c": 0, "answer": "탄소발자국", "clue": "비행기를 타고, 고기를 먹고, 옷을 살 때마다 지구에 남는 흔적이 있대요. 생활 속에서 배출한 온실가스의 양을 발에 빗댄 말은?", "hint": "온실가스의 대표 원소 + 발에 남는 자국"}, {"n": 8, "dir": "A", "r": 5, "c": 3, "answer": "국선변호인", "clue": "재판을 받아야 하는데 변호사를 구할 돈이 없다면? 나라가 대신 붙여 주는 이 변호사를 뭐라고 할까요?", "hint": "나라에서 뽑아 준(국선) 변호사"}, {"n": 8, "dir": "D", "r": 5, "c": 3, "answer": "국회의원", "clue": "4년마다 선거로 뽑혀 법을 만들고 나라 살림을 따지는 사람. 가슴에 금배지를 단 이들은?", "hint": "법을 만드는 기관 + 그 구성원(의원)"}, {"n": 9, "dir": "A", "r": 6, "c": 2, "answer": "국회", "clue": "여의도에 있는 둥근 지붕 건물. 국민의 대표들이 모여 법을 만드는 이 기관은?", "hint": "두 글자. 법을 만드는 곳"}, {"n": 10, "dir": "A", "r": 8, "c": 0, "answer": "국민청원", "clue": "\"이 법을 꼭 바꿔 주세요!\" 국민 누구나 정부나 국회에 원하는 것을 정식으로 요청하는 일을 네 글자로?", "hint": "'국민' + 바라는 것을 청하는 일(청원)"}], "stars": 3}], "economy": [{"entries": [{"n": 1, "dir": "D", "r": 1, "c": 2, "answer": "할부", "clue": "새 노트북 값 120만 원을 한 번에 내기 어려워 12개월로 나눠 내기로 했어요. 값을 여러 번에 나눠 내는 이 방식은?", "hint": "나눌 '분할'의 '할' + 갚을 '부'"}, {"n": 2, "dir": "D", "r": 1, "c": 4, "answer": "물가", "clue": "작년엔 3천 원이던 떡볶이가 올해는 4천 원. \"요즘 ○○가 너무 올랐어.\" 여러 물건의 값을 통틀어 이르는 말은?", "hint": "물건 + 값"}, {"n": 3, "dir": "A", "r": 2, "c": 2, "answer": "부가가치세", "clue": "영수증 맨 아래에 '부가세 10%'라고 적혀 있어요. 물건을 살 때마다 값에 붙어 함께 내는 이 세금의 정식 이름은?", "hint": "더해진(부가) 가치에 매기는 세금. 다섯 글자"}, {"n": 4, "dir": "D", "r": 2, "c": 3, "answer": "가성비", "clue": "같은 돈으로 더 좋은 걸 사고 싶을 때 따지는 것. \"이 이어폰 ○○○ 최고야!\" 가격에 비해 성능이 어떤지를 줄인 말은?", "hint": "'가격 대비 성능'의 줄임말"}, {"n": 5, "dir": "D", "r": 2, "c": 6, "answer": "세금", "clue": "월급, 물건값에서 조금씩 떼어 나라에 내는 돈. 학교, 도로, 소방서가 이 돈으로 운영돼요.", "hint": "나라에 내는 돈. 두 글자"}, {"n": 6, "dir": "A", "r": 3, "c": 6, "answer": "금리", "clue": "은행에 돈을 맡기면 붙고, 빌리면 내야 하는 이자. 이 이자의 비율을 두 글자로?", "hint": "돈(금)에 붙는 이자(리)"}, {"n": 7, "dir": "A", "r": 4, "c": 1, "answer": "매몰비용", "clue": "이미 3만 원 내고 산 영화표, 재미없는데도 본전 생각에 끝까지 봤어요. 돌려받을 수 없는, 이미 써 버린 돈을 뭐라고 할까요?", "hint": "땅에 묻혀(매몰) 되찾을 수 없는 비용"}, {"n": 8, "dir": "D", "r": 4, "c": 4, "answer": "용돈기입장", "clue": "한 달 용돈을 어디에 얼마나 썼는지 날짜별로 적어 두는 공책. 어릴 때 학교 숙제로도 썼던 이것은?", "hint": "'용돈' + 적어 넣는 '기입장'"}, {"n": 9, "dir": "D", "r": 5, "c": 7, "answer": "신용카드", "clue": "지금 돈이 없어도 일단 결제하고 다음 달에 갚는 플라스틱 카드. 나를 믿어 준다는 뜻이 이름에 들어 있어요.", "hint": "믿음(신용) + 카드"}, {"n": 10, "dir": "A", "r": 6, "c": 4, "answer": "기회비용", "clue": "토요일에 알바를 하면 5만 원을 벌지만 친구 생일파티는 못 가요. 하나를 고를 때 포기한 다른 것의 가치를 뭐라고 할까요?", "hint": "놓친 '기회'의 비용"}, {"n": 11, "dir": "A", "r": 8, "c": 3, "answer": "통장", "clue": "은행에서 돈을 넣고 뺀 기록이 찍히던 작은 수첩. 요즘은 앱 속에 들어가 있죠.", "hint": "은행 거래를 적는 수첩. 두 글자"}, {"n": 12, "dir": "A", "r": 8, "c": 6, "answer": "펀드", "clue": "여러 사람의 돈을 모아 전문가가 대신 주식이나 채권에 투자해 주는 상품. 영어로 '모은 자금'이라는 뜻이에요.", "hint": "영어 'fund'"}], "stars": 2}], "culture": [{"entries": [{"n": 1, "dir": "D", "r": 1, "c": 6, "answer": "수묵화", "clue": "붓에 먹물만 묻혀 진하고 옅은 농담으로 산과 물을 그린 동양의 그림. 색 없이도 깊이가 느껴져요.", "hint": "물(수) + 먹(묵) + 그림(화)"}, {"n": 2, "dir": "A", "r": 3, "c": 5, "answer": "민화", "clue": "까치와 호랑이, 책장과 모란꽃. 이름 없는 화가들이 복을 빌며 그려 집 안에 걸던 옛 그림은?", "hint": "백성(民)의 그림"}, {"n": 2, "dir": "D", "r": 3, "c": 5, "answer": "민요", "clue": "\"아리랑 아리랑 아라리요~\" 누가 지었는지 모르지만 사람들 입에서 입으로 전해 온 노래는?", "hint": "백성(民)의 노래(謠)"}, {"n": 3, "dir": "A", "r": 4, "c": 4, "answer": "동요", "clue": "유치원에서 배운 '곰 세 마리', '나비야'. 어린이를 위해 만든 노래를 두 글자로?", "hint": "아이(童)의 노래(謠)"}, {"n": 3, "dir": "D", "r": 4, "c": 4, "answer": "동지", "clue": "일 년 중 밤이 가장 긴 날. 이날 팥죽을 쑤어 먹으며 나쁜 기운을 쫓았어요.", "hint": "24절기 중 하나. 12월 22일 무렵"}, {"n": 4, "dir": "A", "r": 5, "c": 3, "answer": "한지", "clue": "닥나무 껍질로 만든 우리 종이. 질기고 숨을 쉬어 문에 바르면 바람은 막고 빛은 은은히 들어왔어요.", "hint": "우리나라(한) + 종이(지)"}, {"n": 4, "dir": "D", "r": 5, "c": 3, "answer": "한글날", "clue": "1446년 세종대왕이 훈민정음을 펴낸 것을 기념하는 날. 10월 9일 공휴일이에요.", "hint": "우리 글자 이름 + 날"}, {"n": 5, "dir": "A", "r": 7, "c": 2, "answer": "설날", "clue": "음력 1월 1일. 떡국을 먹고 세배하며 한 살 더 먹는 명절은?", "hint": "새해 첫날. 두 글자"}], "stars": 1}]};
+const ICONS={
+// ── 공용 패턴 사용: class f=먹 채움, class h=빗금 ──
+wallet:'<path d="M8 16h30a3 3 0 013 3v17a3 3 0 01-3 3H10a3 3 0 01-3-3V17"/><path d="M8 16l22-7 3 7"/><path d="M33 24h8v8h-8a4 4 0 010-8z"/><circle cx="34" cy="28" r="1.4" class="f"/><path d="M14 44l2-3M20 45l1-3" />',
+chat:'<path d="M6 10h22a3 3 0 013 3v10a3 3 0 01-3 3H15l-6 5v-5H6a3 3 0 01-3-3V13a3 3 0 013-3z"/><path d="M34 19h8a3 3 0 013 3v10a3 3 0 01-3 3h-2v5l-6-5h-9a3 3 0 01-3-3v-2"/><path d="M10 16h14M10 21h9"/>',
+ask:'<path d="M8 8h32a3 3 0 013 3v20a3 3 0 01-3 3H22l-9 7v-7H8a3 3 0 01-3-3V11a3 3 0 013-3z"/><path d="M19 17a5 5 0 119 3c-2 1.5-4 2.5-4 5"/><circle cx="24" cy="29" r="1.4" class="f"/>',
+sparkle:'<path d="M10 26l7 7 15-17"/><path d="M36 6l1.5 4 4 1.5-4 1.5L36 17l-1.5-4-4-1.5 4-1.5zM40 28l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" class="f"/><path d="M6 40h36"/>',
+crowd:'<circle cx="24" cy="15" r="6" class="f"/><path d="M13 42c0-7 5-12 11-12s11 5 11 12" class="f"/><circle cx="10" cy="20" r="4"/><path d="M3 40c0-5 3-9 7-9"/><circle cx="38" cy="20" r="4"/><path d="M45 40c0-5-3-9-7-9"/><path d="M24 3v3M17 5l1.5 2.5M31 5l-1.5 2.5"/>',
+yawn:'<rect x="6" y="18" width="36" height="22" rx="2"/><path d="M6 18l4-9h32l-4 9M16 9l-4 9M26 9l-4 9M36 9l-4 9"/><path d="M17 29h4M27 29h4M20 35c2 2 6 2 8 0"/><path d="M36 4h5l-5 5h5" stroke-width="1.6"/>',
+mic:'<rect x="18" y="4" width="12" height="20" rx="6" class="h"/><path d="M12 20a12 12 0 0024 0M24 32v8M16 42h16"/><path d="M6 10l3 2M42 10l-3 2M5 20h3M40 20h3"/>',
+bowl1:'<path d="M6 24h36a18 18 0 01-36 0z" class="h"/><path d="M14 42h20"/><path d="M28 4l8 16M33 3l7 16"/><path d="M14 20c2-3 4-3 6 0s4 3 6 0"/>',
+clover:'<circle cx="18" cy="17" r="7" class="f"/><circle cx="30" cy="17" r="7" class="f"/><circle cx="18" cy="29" r="7" class="f"/><circle cx="30" cy="29" r="7" class="f"/><path d="M24 30c1 6 4 10 9 14"/><path d="M40 6l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z"/>',
+dumbbell:'<rect x="4" y="16" width="6" height="16" rx="1.5" class="f"/><rect x="10" y="12" width="6" height="24" rx="1.5" class="f"/><rect x="38" y="16" width="6" height="16" rx="1.5" class="f"/><rect x="32" y="12" width="6" height="24" rx="1.5" class="f"/><path d="M16 24h16"/><path d="M20 6l-2-3M28 6l2-3M24 6V2"/>',
+friends:'<circle cx="16" cy="14" r="6"/><circle cx="32" cy="14" r="6" class="f"/><path d="M6 42c0-8 4-14 10-14s10 6 10 14"/><path d="M22 42c0-8 4-14 10-14s10 6 10 14" class="f"/><path d="M22 32l4-2"/>',
+scale:'<path d="M24 6v34M14 42h20M8 12h32"/><path d="M8 12l-5 12h10zM40 12l-5 12h10z"/><path d="M3 24a5 4 0 0010 0M35 24a5 4 0 0010 0" class="f"/><circle cx="24" cy="6" r="2" class="f"/>',
+soda:'<path d="M19 4h10v6l4 6v26a2 2 0 01-2 2H17a2 2 0 01-2-2V16l4-6z"/><path d="M15 22h18v12H15z" class="h"/><circle cx="38" cy="12" r="2"/><circle cx="42" cy="20" r="1.5"/><circle cx="37" cy="27" r="2.5"/><path d="M6 10l3 3M4 18h4"/>',
+pad:'<path d="M12 16h24c5 0 8 4 9 10l1 6c1 6-5 8-8 4l-4-4H14l-4 4c-3 4-9 2-8-4l1-6c1-6 4-10 9-10z"/><path d="M14 22v8M10 26h8"/><circle cx="33" cy="23" r="1.8" class="f"/><circle cx="37" cy="27" r="1.8" class="f"/><path d="M24 16V9c0-3 3-4 6-4"/>',
+diary:'<rect x="9" y="5" width="28" height="38" rx="2"/><path d="M14 5v38" /><path d="M19 13h13M19 18h9"/><path d="M24 27l2 4 4.5.6-3.3 3 .8 4.4-4-2.1-4 2.1.8-4.4-3.3-3 4.5-.6z" class="f"/><path d="M42 8l-8 30-2 3 .5-3.5 8-30z" class="f"/>',
+hoodie:'<path d="M16 8c2-3 14-3 16 0l9 6 4 12-6 2-2-6v20H11V22l-2 6-6-2 4-12z"/><path d="M18 8c0 6 3 9 6 9s6-3 6-9"/><path d="M21 17v6M27 17v6"/><path d="M17 32h14v6H17z" class="h"/>',
+phonedeco:'<rect x="13" y="4" width="22" height="40" rx="4"/><path d="M21 8h6"/><path d="M24 27l-5-5a3.2 3.2 0 015-4 3.2 3.2 0 015 4z" class="f"/><path d="M35 34c4 0 6 2 6 5s-2 5-5 5" /><circle cx="38" cy="44" r="2" class="f"/><path d="M17 38l2-2M29 14l2-2" stroke-width="1.6"/>',
+umbsun:'<path d="M4 24a14 14 0 0128 0z" class="h"/><path d="M18 24v14a3 3 0 006 0"/><circle cx="37" cy="12" r="5" class="f"/><path d="M37 2v3M37 19v3M27 12h3M44 12h3M30 5l2 2M42 17l2 2M44 5l-2 2"/><path d="M8 32l-2 4M30 32l-2 4M10 40l-2 4"/>',
+sneaker:'<path d="M4 34V22l8-2 4 4 6-6 6 6 6 4 8 2c3 1 3 6 0 7H6a2 2 0 01-2-2z"/><path d="M4 34h40" /><path d="M4 36h40v4H4z" class="f"/><path d="M14 26l3 3M19 23l3 3M24 20l3 3"/><path d="M40 6l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" class="f"/>',
+bag:'<path d="M9 16h30l-2 28H11z"/><path d="M17 16v-4a7 7 0 0114 0v4"/><path d="M26 22h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z" class="h"/><path d="M28 27h8M28 31h6"/>',
+bread:'<path d="M6 30c0-10 8-16 18-16s18 6 18 16v6a3 3 0 01-3 3H9a3 3 0 01-3-3z" class="h"/><path d="M14 22c2 3 2 6 0 9M24 19c2 4 2 8 0 12M34 22c-2 3-2 6 0 9"/><path d="M33 6c0 3 4 3 4 6M40 4c0 3 4 3 4 6"/>',
+hearts:'<path d="M16 34L7 25a6 6 0 019-8 6 6 0 019 8z" class="f"/><path d="M33 30l-7-7a5 5 0 017-7 5 5 0 017 7z"/><path d="M4 44c8-4 14-4 20 0s12 4 20 0"/>',
+chicken:'<path d="M28 6c8 0 14 6 14 14 0 7-6 12-12 13l-7 1-8 8a4 4 0 11-5-5l8-8 1-7C20 12 22 6 28 6z" class="h"/><path d="M10 38a3 3 0 10-4-4M14 42a3 3 0 10-4-4"/><path d="M28 6c8 0 14 6 14 14"/>',
+bowlq:'<path d="M6 26h36a18 18 0 01-36 0z"/><path d="M6 26c4-4 8-4 12 0s8 4 12 0 8-4 12 0" class="h"/><path d="M19 8a5 5 0 119 3c-2 1.5-4 2.5-4 5"/><circle cx="24" cy="20" r="1.3" class="f"/>',
+sweetpotato:'<path d="M6 30c2-12 18-20 30-18 8 1 8 10 2 16-8 8-26 12-32 2z" class="h"/><path d="M38 14l6-6M41 18l4-1"/><path d="M14 30l3 1M24 24l3 1M30 18l2 1"/><path d="M4 8c3 3 3 6 0 9" stroke-width="1.6"/>',
+broken:'<path d="M24 40L8 24a9 9 0 0114-12l2 2" class="f"/><path d="M28 12l2-2a9 9 0 0114 12L28 38" /><path d="M24 14l4 6-5 4 5 6-4 6"/>',
+// ── 조부모 세대 ──
+can:'<path d="M18 22h12v14H18z" class="h"/><path d="M24 22V8"/><path d="M14 36c-6-4-8-12-4-18M34 36c6-4 8-12 4-18" stroke-dasharray="3 3"/><path d="M20 22c0-4 2-6 4-9 2 3 4 5 4 9" class="f"/><path d="M6 44h36"/><path d="M24 6a14 14 0 1014 14" stroke-dasharray="2 4"/>',
+brazier:'<path d="M8 26h32l-4 12H12z" class="h"/><path d="M14 38l-2 6M34 38l2 6M10 44h28"/><path d="M16 26c0-4 3-5 4-9 2 3 3 5 3 9M25 26c0-5 3-7 5-11 2 4 3 7 3 11" class="f"/><circle cx="12" cy="20" r="2.5"/><path d="M6 26h36"/>',
+coinpot:'<path d="M12 18h24l3 6c3 8-2 18-15 18S6 32 9 24z" class="h"/><path d="M14 18c0-3 4-4 10-4s10 1 10 4"/><circle cx="18" cy="8" r="4"/><circle cx="29" cy="6" r="4" class="f"/><circle cx="36" cy="12" r="3"/><path d="M18 8h0M29 6h0"/><path d="M24 2v2M42 6l-2 2"/>',
+scissors:'<circle cx="12" cy="36" r="6"/><circle cx="12" cy="12" r="6"/><path d="M17 15l25 17M17 33l25-17"/><path d="M28 24l4 0"/><path d="M38 6l2-2M42 10l3-1M40 40l2 2M43 36l3 1"/>',
+houses:'<path d="M3 24L13 14l10 10v18H3z"/><path d="M25 24l10-10 10 10v18H25z" class="h"/><path d="M9 42V32h8v10M31 42V32h8v10"/><path d="M19 30c2-3 8-3 10 0"/><path d="M22 28l2 2 2-2"/>',
+hanokroom:'<path d="M3 18c8-6 34-6 42 0l-4 4H7z" class="f"/><path d="M9 22v20h30V22"/><path d="M14 26h20v16H14z"/><path d="M14 31h20M14 36h20M20 26v16M28 26v16"/><path d="M6 14c2-4 5-6 8-6M42 14c-2-4-5-6-8-6"/>',
+teacup:'<path d="M8 22h26v8a13 13 0 01-26 0z"/><path d="M34 25h3a4 4 0 010 8h-4"/><circle cx="21" cy="24" r="3" class="f"/><path d="M4 44h34"/><path d="M15 6c0 3 4 3 4 7M23 4c0 3 4 3 4 7"/><path d="M40 8l2 2-2 2-2-2z"/>',
+dadeum:'<rect x="6" y="30" width="36" height="10" rx="1" class="h"/><path d="M10 40l-2 4M38 40l2 4"/><path d="M12 26l12-14M36 26L24 12" stroke-width="3.6"/><path d="M18 8l-2-3M30 8l2-3M24 6V2"/>',
+jars:'<path d="M6 28c0-6 4-8 4-10h12c0 2 4 4 4 10v8c0 4-3 6-10 6S6 40 6 36z" class="h"/><path d="M10 18c0-2 2-3 6-3s6 1 6 3"/><path d="M28 32c0-4 3-6 3-7h9c0 1 3 3 3 7v5c0 3-2 5-7 5s-8-2-8-5z"/><path d="M31 25c0-2 2-2 4.5-2s4.5 0 4.5 2"/><path d="M3 44h42"/>',
+jumprope:'<circle cx="24" cy="10" r="4" class="f"/><path d="M24 14v12M24 18l-7 5M24 18l7-3M24 26l-6 8-2 4M24 26l4 6 6-2"/><path d="M2 38c10-4 34-4 44 0"/><path d="M2 32h4M42 32h4" stroke-width="3"/>',
+icicle:'<path d="M2 10c10-4 34-4 44 0v4H2z" class="f"/><path d="M8 14l2 18 2-18M16 14l1.5 26L19 14M25 14l1.5 14 1.5-14M33 14l2 22 2-22M41 14l1 10 1-10"/><path d="M10 36v2M18 44v2M36 40v2"/>',
+moon:'<circle cx="24" cy="20" r="13" class="h"/><circle cx="24" cy="20" r="13"/><path d="M4 42c6-6 10-6 14-2 4-4 8-6 14-2 4-2 8-2 12 2"/><path d="M8 8l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM42 6l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+gourd:'<path d="M4 22h40c0 12-9 20-20 20S4 34 4 22z" class="h"/><path d="M4 22h40"/><path d="M11 28c3 6 8 9 13 9"/><path d="M28 6c4 0 6 4 6 8M22 10c2-3 4-4 6-4"/>',
+hearth:'<path d="M4 14h40v30H4z"/><path d="M14 44V32a10 10 0 0120 0v12" class="h"/><path d="M19 44c0-5 3-6 5-10 2 4 5 5 5 10" class="f"/><path d="M4 22h40M14 14v8M26 14v8M38 14v8"/>',
+cauldron:'<path d="M6 18h36"/><path d="M10 18c0 12 6 18 14 18s14-6 14-18"/><path d="M14 12c2-3 6-4 10-4s8 1 10 4" class="f"/><path d="M2 36h44v8H2z" class="h"/><path d="M20 44c0-3 2-4 4-6 2 2 4 3 4 6" class="f"/>',
+poker:'<path d="M6 42L36 8" stroke-width="3.2"/><path d="M34 6l6 2-4 4"/><path d="M16 44c0-6 4-8 6-14 3 6 7 8 7 14" class="f"/><path d="M30 44c0-4 3-5 4-9 2 4 4 5 4 9"/><path d="M8 44h34"/>',
+blanket:'<path d="M4 28h40v14H4z" class="h"/><path d="M4 28c6-4 12-4 18 0s12 4 22 0"/><path d="M16 24h16l-2 4H18z" class="f"/><path d="M18 18c0-2 2-3 6-3s6 1 6 3v6H18z"/><path d="M8 46l2-3M18 46l1-3M30 46l-1-3M40 46l-2-3"/>',
+emptybowl:'<path d="M6 20h36a18 18 0 01-36 0z"/><path d="M14 38h20"/><path d="M24 20l3 6-4 4 3 6"/><path d="M14 10c0 2 2 3 2 5M24 8c0 2 2 3 2 5M34 10c0 2 2 3 2 5" stroke-dasharray="2 3"/>',
+stones:'<path d="M8 16c2-3 6-3 8 0s-1 6-4 6-6-3-4-6z" class="f"/><path d="M26 10c2-3 6-3 8 0s-1 6-4 6-6-3-4-6z"/><path d="M30 28c2-3 6-3 8 0s-1 6-4 6-6-3-4-6z" class="f"/><path d="M14 32c2-3 6-3 8 0s-1 6-4 6-6-3-4-6z"/><path d="M22 20c1.5-2 4.5-2 6 0s-1 4-3 4-4.5-2-3-4z" class="h"/><path d="M4 44h40"/>',
+top:'<path d="M10 18h28l-14 22z" class="h"/><path d="M10 18c0-6 6-10 14-10s14 4 14 10"/><path d="M24 40v4"/><path d="M2 30c6-2 8 4 14 2" /><path d="M30 34c6 0 10 4 16 2" stroke-dasharray="3 3"/>',
+makgeolli:'<path d="M4 26h22a11 11 0 01-22 0z" class="h"/><path d="M4 26h22"/><path d="M30 14h12l2 6v18a2 2 0 01-2 2H30a2 2 0 01-2-2V20z"/><path d="M34 8h4v6h-4z" class="f"/><path d="M28 22h16"/><path d="M8 18c2-2 4-2 6 0s4 2 6 0" stroke-width="1.6"/>',
+flymoney:'<rect x="10" y="18" width="20" height="12" rx="1" class="h"/><path d="M10 18c-4-6-8-6-8-2s4 6 8 6M30 18c4-6 8-6 8-2s-4 6-8 6"/><rect x="28" y="34" width="14" height="8" rx="1"/><path d="M28 34c-2-3-5-3-5-1s3 3 5 3"/><path d="M6 6l3 3M40 4l-3 3M22 6v4"/>',
+fish:'<path d="M4 24c6-8 16-12 26-8l10-6-2 14 2 14-10-6C20 36 10 32 4 24z" class="h"/><path d="M4 24c6-8 16-12 26-8M4 24c6 8 16 12 26 8"/><circle cx="12" cy="22" r="1.8" class="f"/><path d="M16 18c2 4 2 8 0 12"/><path d="M8 40c4 2 8 2 12 0"/>',
+sack:'<path d="M10 12c4 2 24 2 28 0l2 28c-4 3-28 3-32 0z" class="h"/><path d="M10 12c4-4 24-4 28 0"/><path d="M14 20h20M13 28h22M14 36h20" stroke-width="1.4"/><path d="M20 6l4 4 4-4"/>',
+marbles:'<circle cx="14" cy="30" r="8" class="h"/><circle cx="14" cy="30" r="8"/><circle cx="32" cy="34" r="6"/><circle cx="34" cy="16" r="5" class="f"/><path d="M11 26a4 4 0 014-2M30 31a3 3 0 013-1"/><path d="M40 8l4-4M4 44h40"/>',
+stall:'<path d="M4 18h40l-4-10H8z" class="f"/><path d="M4 18c2 4 6 4 8 0 2 4 6 4 8 0 2 4 6 4 8 0 2 4 6 4 8 0 2 4 6 4 8 0"/><path d="M8 22v22M40 22v22M8 32h32"/><path d="M14 32c0-4 2-6 4-6s4 2 4 6M26 32c0-3 2-5 5-5s5 2 5 5" class="h"/>',
+dogtalk:'<path d="M10 24c0-6 4-10 10-10s10 4 10 10v6c0 6-4 10-10 10s-10-4-10-10z"/><path d="M10 20l-6 8 6 2M30 20l6 8-6 2" class="f"/><circle cx="16" cy="26" r="1.6" class="f"/><circle cx="24" cy="26" r="1.6" class="f"/><path d="M18 32h4l-2 2z" class="f"/><path d="M30 4h14v10h-6l-4 4v-4h-4z"/><path d="M34 9h6"/>',
+granary:'<path d="M4 16L24 4l20 12z" class="f"/><path d="M8 16v28h32V16"/><path d="M8 24h32M8 32h32M16 16v28M32 16v28" stroke-width="1.4"/><path d="M20 30h8v14h-8z" class="h"/>',
+jegi:'<circle cx="24" cy="30" r="7" class="f"/><rect x="22" y="28" width="4" height="4" style="fill:var(--paper);stroke:none"/><path d="M24 23c-6-6-10-14-8-20M24 23c0-8 0-14 2-20M24 23c6-6 10-12 12-18"/><path d="M8 44c4-4 10-4 12 0"/><path d="M38 34l4 2M38 40l4-1"/>',
+ritualtable:'<path d="M4 26h40v4H4z" class="f"/><path d="M8 30v14M40 30v14M8 38h32"/><path d="M8 26c0-4 3-6 6-6s6 2 6 6M22 26v-8h6v8M32 26c0-6 2-8 4-8s4 2 4 8" class="h"/><path d="M14 20v-2M36 18v-4"/><path d="M22 6c0 3 4 3 4 6"/>',
+mill:'<circle cx="24" cy="30" r="14" class="h"/><circle cx="24" cy="30" r="14"/><circle cx="24" cy="30" r="3" class="f"/><path d="M24 4v12M18 8h12"/><path d="M6 44h36"/>',
+topknot:'<path d="M14 26c0-8 4-14 12-14s12 6 12 14c0 10-5 16-12 16S14 36 14 26z"/><path d="M14 22c2-6 8-10 12-10s10 4 12 10" class="f"/><path d="M22 12c0-4 2-8 5-8s4 3 2 6l-3 2" class="f"/><path d="M18 7l16 4" stroke-width="2.6"/><path d="M14 22h24"/><circle cx="22" cy="28" r="1.4" class="f"/><circle cx="31" cy="28" r="1.4" class="f"/>',
+// ── 상식 ──
+alertphone:'<rect x="13" y="4" width="22" height="40" rx="4"/><path d="M24 14v12" stroke-width="3.2"/><circle cx="24" cy="32" r="2" class="f"/><path d="M6 14c-3 4-3 12 0 16M42 14c3 4 3 12 0 16M9 18c-1.5 2-1.5 6 0 8M39 18c1.5 2 1.5 6 0 8"/>',
+recycle:'<path d="M18 10l6-6 6 6M24 4v10" /><path d="M14 18L8 28a4 4 0 003.5 6H20"/><path d="M30 18l6 10a4 4 0 01-3.5 6H28"/><path d="M20 30l-3 4 3 4M28 30l3 4-3 4"/><path d="M18 16a8 8 0 0112 0" class="h"/>',
+hands:'<path d="M4 30l8-6c3-2 6-2 9 0l7 4a2.5 2.5 0 01-2 4.5l-7-2"/><path d="M4 30l8 8h16l14-12a3 3 0 00-4-4l-8 6"/><path d="M24 20l-6-6a4 4 0 016-5 4 4 0 016 5z" class="f"/>',
+idlock:'<rect x="4" y="10" width="28" height="20" rx="2"/><circle cx="12" cy="18" r="3" class="f"/><path d="M7 26c1-3 3-4 5-4s4 1 5 4M20 16h8M20 21h6"/><rect x="28" y="28" width="16" height="14" rx="2" class="h"/><path d="M31 28v-4a5 5 0 0110 0v4"/><circle cx="36" cy="35" r="1.6" class="f"/>',
+cliff:'<path d="M4 10h14v6h6v8h4v20H4z" class="h"/><path d="M28 44V24"/><path d="M34 8l6 0M37 5v6"/><path d="M34 18c2-2 4-2 6 0"/><path d="M30 44h14" stroke-dasharray="2 3"/><circle cx="11" cy="6" r="2.5" class="f"/><circle cx="20" cy="12" r="2" class="f"/>',
+umbfamily:'<path d="M4 22a20 16 0 0140 0z" class="f"/><path d="M24 6V4M24 22v18a3 3 0 006 0"/><circle cx="14" cy="30" r="3"/><path d="M9 44c0-5 2-8 5-8s5 3 5 8"/><circle cx="34" cy="32" r="2.5"/><path d="M30 44c0-4 2-6 4-6s4 2 4 6"/>',
+wheelchair:'<circle cx="20" cy="8" r="3.5" class="f"/><path d="M20 14v12h12l4 10 4-2"/><path d="M14 22a12 12 0 1018 12"/><path d="M20 20h10"/>',
+footprint:'<path d="M14 34c-4 0-6-4-6-10s2-12 6-12 6 6 6 12-2 10-6 10z" class="h"/><path d="M14 34c-4 0-6-4-6-10s2-12 6-12 6 6 6 12-2 10-6 10z"/><path d="M11 40a3 3 0 006 0z" class="f"/><path d="M32 28c-4 0-6-4-6-10s2-12 6-12 6 6 6 12-2 10-6 10z"/><path d="M29 34a3 3 0 006 0z" class="f"/><path d="M34 42c2-2 4-2 6 0s4 2 6 0" stroke-dasharray="2 2"/>',
+gavel:'<path d="M18 6l12 12-6 6-12-12z" class="f"/><path d="M24 18l16 16" stroke-width="3.2"/><path d="M4 44h22v-4H4z" class="h"/><path d="M4 44h22"/>',
+assembly:'<path d="M8 22a16 12 0 0132 0z" class="h"/><path d="M8 22a16 12 0 0132 0"/><path d="M24 10V4"/><path d="M4 22h40v4H4z" class="f"/><path d="M8 26v14M16 26v14M24 26v14M32 26v14M40 26v14"/><path d="M2 42h44"/>',
+badge:'<circle cx="24" cy="22" r="12" class="f"/><path d="M24 14l2 5h5l-4 3 1.5 5-4.5-3-4.5 3 1.5-5-4-3h5z" style="fill:var(--paper);stroke:var(--paper)" stroke-width="1"/><path d="M18 34l-4 10 6-3 4 4 4-4 6 3-4-10"/>',
+petition:'<path d="M10 4h22l8 8v32H10z"/><path d="M32 4v8h8"/><path d="M16 18h18M16 24h18M16 30h12"/><path d="M28 40c2-3 3-3 4 0s2 3 4 0" /><path d="M4 30l4-2v8l-4-2z" class="f"/>',
+cardcal:'<rect x="4" y="10" width="28" height="18" rx="2"/><path d="M4 16h28" stroke-width="4"/><path d="M8 24h8"/><rect x="24" y="24" width="20" height="18" rx="2" class="h"/><path d="M24 30h20M29 22v4M39 22v4"/>',
+cart:'<path d="M2 8h6l5 22h24l4-16H11"/><circle cx="16" cy="38" r="3" class="f"/><circle cx="34" cy="38" r="3" class="f"/><path d="M38 4l4 4M42 4v6h-6" /><path d="M18 20h14" class="h"/><path d="M16 14h20l-2 10H18z" class="h"/>',
+receipt:'<path d="M10 4h28v40l-3.5-2.5L31 44l-3.5-2.5L24 44l-3.5-2.5L17 44l-3.5-2.5L10 44z"/><path d="M16 12h16M16 18h12M16 24h16"/><circle cx="19" cy="31" r="2"/><circle cx="29" cy="37" r="2"/><path d="M30 30l-12 8"/>',
+pricetag:'<path d="M4 22L22 4h18v18L22 40z" class="h"/><path d="M4 22L22 4h18v18L22 40z"/><circle cx="33" cy="11" r="3" style="fill:var(--paper)"/><path d="M30 40l4 4 10-10" stroke-width="2.8"/>',
+coins:'<ellipse cx="16" cy="36" rx="12" ry="4" class="f"/><path d="M4 36v-6c0 2 5 4 12 4s12-2 12-4v6"/><ellipse cx="16" cy="30" rx="12" ry="4"/><path d="M4 30v-6"/><ellipse cx="16" cy="24" rx="12" ry="4" class="h"/><path d="M28 24v6"/><path d="M34 12h10M39 7v10"/>',
+percent:'<circle cx="14" cy="14" r="6" class="f"/><circle cx="34" cy="34" r="6"/><path d="M38 8L10 40" stroke-width="3"/><path d="M4 44h10" />',
+sunkship:'<path d="M2 14c4-2 8-2 12 0s8 2 12 0 8-2 12 0 6 2 8 1"/><path d="M14 30l20-6 4 14-20 6z" class="h"/><path d="M24 26l-4-10 8-2"/><circle cx="30" cy="10" r="1.5"/><circle cx="34" cy="18" r="2"/><path d="M2 44h44" stroke-dasharray="3 3"/>',
+ledger:'<rect x="6" y="4" width="28" height="38" rx="2"/><path d="M12 12h16M12 18h16M12 24h10M12 30h12"/><circle cx="36" cy="34" r="8" class="f"/><path d="M31.5 31l1.8 6 2.7-5 2.7 5 1.8-6M31.5 34h9" style="stroke:var(--paper)" stroke-width="1.5"/>',
+fork:'<path d="M24 44V26"/><path d="M24 26L10 10M24 26l14-16"/><path d="M6 14l4-4 4 2M42 14l-4-4-4 2"/><circle cx="10" cy="6" r="2" class="f"/><path d="M34 4h8v6" /><path d="M16 36h16" stroke-dasharray="2 3"/>',
+bankbook:'<rect x="8" y="4" width="30" height="40" rx="2" class="h"/><rect x="8" y="4" width="30" height="40" rx="2"/><path d="M14 4v40" stroke-width="3"/><rect x="19" y="14" width="14" height="10" style="fill:var(--paper)"/><path d="M22 18h8M22 21h6"/>',
+pie:'<circle cx="22" cy="26" r="16"/><path d="M22 26V10a16 16 0 0116 16z" class="f"/><path d="M22 26L10 37a16 16 0 01-4-11h16" class="h"/><path d="M34 6l4 4 6-8"/>',
+inkbrush:'<path d="M4 40c6-12 14-18 22-18M10 40c4-6 8-10 14-12" class="h"/><path d="M4 40l10-14 6 4-10 14z" class="h"/><path d="M28 8l12 12-12 12" /><path d="M34 6l8 8-2 2-8-8z" class="f"/><path d="M14 26L34 8"/><path d="M30 38c2-6 6-10 12-12"/>',
+magpie:'<path d="M14 22c0-6 6-10 12-8l8-6-2 8c4 4 4 10-2 14l-6 4H14l-8 6 4-8c-2-2-2-6 0-8z" class="f"/><path d="M20 30h14" style="stroke:var(--paper)"/><circle cx="26" cy="18" r="1.4" style="fill:var(--paper);stroke:none"/><path d="M38 34c2-4 6-6 8-4M34 40c4-2 8-2 10 2"/><path d="M4 44h40"/>',
+janggu:'<path d="M8 12l12 10v4L8 36z" class="h"/><path d="M40 12L28 22v4l12 10z"/><path d="M20 22h8v4h-8z" class="f"/><path d="M8 12v24M40 12v24"/><path d="M8 12l32 24M40 12L8 36" stroke-width="1"/><path d="M36 6l4-2v6"/>',
+childnote:'<circle cx="16" cy="12" r="6" class="f"/><path d="M8 44l2-14c1-4 4-6 6-6s5 2 6 6l2 14z" class="h"/><path d="M32 30V10l10-3v18"/><circle cx="29" cy="30" r="3" class="f"/><circle cx="39" cy="25" r="3" class="f"/>',
+porridge:'<path d="M6 24h36a18 18 0 01-36 0z" class="f"/><circle cx="18" cy="30" r="2.5" style="fill:var(--paper);stroke:none"/><circle cx="27" cy="33" r="2.5" style="fill:var(--paper);stroke:none"/><circle cx="33" cy="28" r="2" style="fill:var(--paper);stroke:none"/><path d="M16 6c0 3 4 3 4 7M26 4c0 3 4 3 4 7"/><path d="M38 4a6 6 0 100 12 8 8 0 010-12z"/>',
+paper:'<path d="M8 8h26l6 6v30H8z" class="h"/><path d="M8 8h26l6 6v30H8z"/><path d="M34 8v6h6"/><path d="M14 20c4 2 8-2 12 0s8-2 10 0M14 28c4 2 8-2 12 0s8-2 10 0" stroke-width="1.3"/>',
+hangul:'<rect x="4" y="4" width="40" height="40" rx="2"/><path d="M12 14h12v14" stroke-width="3.4"/><path d="M30 12v22M30 22h6" stroke-width="3.4"/><path d="M12 36h24" stroke-width="3.4"/>',
+tteokguk:'<path d="M6 24h36a18 18 0 01-36 0z"/><ellipse cx="17" cy="27" rx="4" ry="2.5" class="h"/><ellipse cx="27" cy="29" rx="4" ry="2.5" class="h"/><ellipse cx="33" cy="25" rx="3" ry="2" class="h"/><path d="M14 42h20"/><path d="M34 4l4 6 4-6M38 10v6"/><path d="M14 6c0 3 4 3 4 7M22 4c0 3 4 3 4 7"/>',
+};
+const ICON_OF={
+"갑통알":"wallet","갑분싸":"chat","알잘딱깔센":"sparkle","핵인싸":"crowd","핵노잼":"yawn","혼코노":"mic","혼밥":"bowl1",
+"원영적사고":"clover","테토남":"dumbbell","남사친":"friends","사바사":"scale","무물":"ask","여사친":"friends","사이다":"soda","고인물":"pad","인싸":"crowd","다꾸":"diary","꾸안꾸":"hoodie","폰꾸":"phonedeco",
+"오운완":"dumbbell","오히려좋아":"umbsun","제곧내":"chat","완내스":"sneaker","내돈내산":"bag","아자스":"bread","자만추":"hearts","오저치고":"chicken","저메추":"bowlq","고구마":"sweetpotato","마상":"broken",
+"쥐불놀이":"can","화롯불":"brazier","화수분":"coinpot","엿장수":"scissors","이웃사촌":"houses","사랑방":"hanokroom","다방":"teacup","다듬이":"dadeum","장독대":"jars","고무줄놀이":"jumprope","고드름":"icicle","대보름":"moon",
+"바가지":"gourd","아랫목":"blanket","아궁이":"hearth","목구멍이포도청":"emptybowl","부지깽이":"poker","부뚜막":"cauldron","공기놀이":"stones","팽이치기":"top","막걸리":"makgeolli","대청마루":"hanokroom","흥청망청":"flymoney","도루묵":"fish",
+"한가위":"moon","가마니":"sack","구들장":"hearth","구슬치기":"marbles","장터":"stall","터무니없다":"dogtalk","다락방":"hanokroom","곳간":"granary","제기차기":"jegi","차례상":"ritualtable","방앗간":"mill","상투":"topknot",
+"재난문자":"alertphone","재활용":"recycle","자원봉사":"hands","개인정보":"idlock","인구절벽":"cliff","사회보장":"umbfamily","장애인":"wheelchair","탄소발자국":"footprint","국선변호인":"gavel","국회의원":"badge","국회":"assembly","국민청원":"petition",
+"할부":"cardcal","물가":"cart","부가가치세":"receipt","가성비":"pricetag","세금":"coins","금리":"percent","매몰비용":"sunkship","용돈기입장":"ledger","신용카드":"cardcal","기회비용":"fork","통장":"bankbook","펀드":"pie",
+"수묵화":"inkbrush","민화":"magpie","민요":"janggu","동요":"childnote","동지":"porridge","한지":"paper","한글날":"hangul","설날":"tteokguk",
+};
+
+const GENS=[
+ {id:'grand',a:'조부모 세대 · 베이비붐',b:'1955–1969년생 · 지금 57–71세',chip:'조부모 세대',on:true},
+ {id:'x',a:'X세대',b:'1970–1979년생 · 지금 47–56세',on:false},
+ {id:'m',a:'밀레니얼 세대',b:'1980–1994년생 · 지금 32–46세',on:false},
+ {id:'z',a:'Z세대',b:'1995–2006년생 · 지금 20–31세',on:false},
+ {id:'teen',a:'10대 · 잘파세대',b:'2007년생 이후 · Z세대 끝자락과 알파세대',chip:'10대',on:true}];
+const GK=[
+ {id:'society',a:'사회',b:'선거·복지·환경처럼 우리 사회를 움직이는 말',chip:'사회 상식',on:true},
+ {id:'economy',a:'경제',b:'물가·금리·세금처럼 돈과 생활에 얽힌 말',chip:'경제 상식',on:true},
+ {id:'culture',a:'문화',b:'전통 예술·명절·우리 글처럼 문화를 담은 말',chip:'문화 상식',on:true}];
+const CATS=[...GENS,...GK],SLOTS=12;
+let BOARDS=DATA.teen,dk='teen',ST={};
+const N=10,$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let bi=0,state=[],gen=null,pick=null,cur=null,curCell=null;
+
+function cellsOf(e){return [...e.answer].map((ch,i)=>e.dir==='A'?[e.r,e.c+i]:[e.r+i,e.c])}
+function initState(){ST={};for(const k in DATA)ST[k]=DATA[k].map(b=>({val:{},bad:{},wrongs:b.entries.map(()=>0),solved:false,shown:false}));state=ST[dk]}
+function useGen(k){dk=k;BOARDS=DATA[k];state=ST[k]}
+const key=(r,c)=>r+','+c;
+function sol(b){const m={};b.entries.forEach(e=>cellsOf(e).forEach(([r,c],i)=>m[key(r,c)]=e.answer[i]));return m}
+
+function render(){
+  const b=BOARDS[bi],st=state[bi],S=sol(b),nums={};
+  b.entries.forEach(e=>nums[key(e.r,e.c)]=e.n);
+  const wc=new Set(cur?cellsOf(cur).map(([r,c])=>key(r,c)):[]);
+  let h='',i=0;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const k=key(r,c);
+    const paper=$('play').classList.contains('paper');
+    const has=(rr,cc)=>rr>=0&&cc>=0&&rr<N&&cc<N&&!!S[key(rr,cc)];
+    const bd=paper?'bt bl br bb':['br','bb',has(r-1,c)?'':'bt',has(r,c-1)?'':'bl'].join(' ');
+    if(!S[k]){h+=`<div class="sq e ${paper?bd:''}"></div>`;continue}
+    const pv=cur&&wc.has(k)&&preview[k]!==undefined;
+    const v=pv?preview[k]:(st.val[k]||'');
+    const cls=['sq','c',bd,wc.has(k)?'word':'',curCell===k?'cur':'',st.bad[k]?'bad':'',st.solved?'ok':'',pv?'pv':''].join(' ');
+    h+=`<button class="${cls}" data-k="${k}" style="--i:${i++}" aria-label="${r+1}행 ${c+1}열${v?' '+esc(v):' 빈칸'}">${nums[k]?`<span class="n">${nums[k]}</span>`:''}<span class="ch">${esc(v)}</span></button>`;
+  }
+  const g=$('grid');g.innerHTML=h;g.classList.toggle('shown',st.shown);
+  g.classList.toggle('static',!!st.anim);
+  const total=Object.keys(S).length,filled=Object.keys(S).filter(k=>st.val[k]).length;
+  $('count').textContent=st.solved?'완성한 퍼즐이에요':`${filled} / ${total}칸 채움`;
+  $('check').disabled=!st.shown||st.solved||filled<total;
+  $('check').textContent=st.solved?'완성':'정답 확인';
+  $('boardTitle').textContent='퍼즐 '+(bi+1);
+  $('boardMeta').textContent=`${'★'.repeat(b.stars||1)}${'☆'.repeat(3-(b.stars||1))} · 단어 ${b.entries.length}개`;
+  $('legend').hidden=!Object.keys(st.bad).length;
+  $('tip').hidden=!st.shown||filled>0||st.solved;
+}
+let preview={};
+
+$('grid').addEventListener('click',ev=>{
+  const t=ev.target.closest('.sq.c');if(!t)return;
+  const st=state[bi];if(!st.shown||st.solved)return;
+  const k=t.dataset.k,[r,c]=k.split(',').map(Number);
+  const es=BOARDS[bi].entries.filter(e=>cellsOf(e).some(([a,b])=>a===r&&b===c));
+  let e=es[0];
+  if(es.length>1){
+    const badE=es.find(x=>cellsOf(x).some(([a,b])=>st.bad[key(a,b)]));
+    const open1=es.filter(x=>cellsOf(x).some(([a,b])=>!st.val[key(a,b)]));
+    if(badE)e=badE;
+    else if(open1.length===1)e=open1[0];
+    else{const st0=es.find(x=>x.r===r&&x.c===c);if(st0)e=st0}
+  }
+  open(e,k);
+});
+
+function open(e,k){
+  cur=e;curCell=k;preview={};
+  const st=state[bi],L=e.answer.length,idx=BOARDS[bi].entries.indexOf(e);
+  const [kr,kc]=k.split(',').map(Number);
+  const both=BOARDS[bi].entries.filter(x=>cellsOf(x).some(([a,b])=>a===kr&&b===kc));
+  $('seg').classList.toggle('on',both.length>1);
+  $('seg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===e.dir));
+  segAlt=both.length>1?both.find(x=>x!==e):null;
+  $('qnum').textContent=e.n;$('qdir').textContent=`${e.n}번 · ${e.dir==='A'?'가로':'세로'} · ${L}글자`;$('qic').innerHTML=ICONS[ICON_OF[e.answer]]?`<svg viewBox="0 0 48 48">${ICONS[ICON_OF[e.answer]]}</svg>`:'';$('sheet').querySelector('.qcard').scrollTop=0;
+  $('clue').textContent=e.clue;
+  const showHint=st.wrongs[idx]>0;
+  $('hint').classList.toggle('on',showHint);$('hintTx').textContent=e.hint;
+  const existing=cellsOf(e).map(([r,c])=>st.val[key(r,c)]||'');
+  known=existing;
+  let lead='';for(const ch of existing){if(!ch)break;lead+=ch}
+  $('ans').value=lead;
+  $('ans').placeholder=existing.some(Boolean)&&!existing.every(Boolean)?existing.map(ch=>ch||'○').join(''):'';
+  stopTTS();fresh=true;
+  $('msg').textContent=showHint?'틀렸던 문제예요. 힌트를 보고 다시 써 보세요':'';
+  $('msg').className='msg mute';
+  sync();
+  $('sheet').classList.add('on');$('sheetScrim').classList.add('on');
+  render();
+  setTimeout(()=>{try{const a=$('ans');a.focus({preventScroll:true});a.setSelectionRange(a.value.length,a.value.length)}catch(_){}} ,60);
+}
+let segAlt=null,known=[],fresh=false;
+$('seg').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b||!segAlt||b.dataset.d===cur.dir)return;open(segAlt,curCell)});
+const tts=('speechSynthesis' in window)?window.speechSynthesis:null;
+if(!tts)$('speak').hidden=true;
+function stopTTS(){try{tts&&tts.cancel()}catch(_){}$('speak').setAttribute('aria-pressed','false')}
+$('speak').addEventListener('click',()=>{
+  if(!tts||!cur)return;
+  if($('speak').getAttribute('aria-pressed')==='true'){stopTTS();return}
+  const L=cur.answer.length,idx=BOARDS[bi].entries.indexOf(cur);
+  let t=`${cur.n}번 ${cur.dir==='A'?'가로':'세로'}, ${L}글자. ${cur.clue}`;
+  if(state[bi].wrongs[idx]>0)t+=` 추가 힌트. ${cur.hint}`;
+  t=t.replace(/○/g,'땡');
+  try{
+    tts.cancel();
+    const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=1;
+    const v=tts.getVoices().find(x=>/^ko/i.test(x.lang));if(v)u.voice=v;
+    u.onend=u.onerror=()=>$('speak').setAttribute('aria-pressed','false');
+    $('speak').setAttribute('aria-pressed','true');tts.speak(u);
+  }catch(_){stopTTS()}
+});
+function closeSheet(){
+  stopTTS();
+  $('sheet').classList.remove('on');$('sheetScrim').classList.remove('on');
+  $('ans').blur();cur=null;curCell=null;preview={};render();
+}
+$('sheetClose').onclick=closeSheet;$('sheetScrim').onclick=closeSheet;
+
+let composing=false;
+const ans=$('ans');
+ans.addEventListener('compositionstart',()=>composing=true);
+ans.addEventListener('compositionend',()=>{composing=false;sync()});
+ans.addEventListener('input',()=>{fresh=false;sync()});
+function sync(){
+  if(!cur)return;
+  const L=cur.answer.length;
+  let chars=[...ans.value.replace(/\s/g,'')];
+  if(!composing&&chars.length>L){ans.value=chars.slice(0,L).join('');chars=chars.slice(0,L)}
+  const n=Math.min(chars.length,L+1);
+  const syl=chars.slice(0,L).filter(ch=>/[가-힣]/.test(ch));
+  const full=!composing&&chars.length===L&&syl.length===L;
+  const over=chars.length>L;
+  $('len').textContent=`${Math.min(chars.length,L)}/${L}`;
+  $('field').classList.toggle('err',!fresh&&((chars.length>0&&chars.length<L&&!composing)||over));
+  $('enter').disabled=!full;
+  if(!fresh&&chars.length>0&&chars.length<L&&!composing){$('msg').textContent=`${L}글자를 모두 채워야 입력할 수 있어요`;$('msg').className='msg'}
+  else if(chars.length===L&&!composing&&syl.length<L){$('msg').textContent='완성된 한글 글자로만 입력해 주세요';$('msg').className='msg'}
+  else if($('msg').className==='msg'){$('msg').textContent='';$('msg').className='msg mute'}
+  $('slots').innerHTML=Array.from({length:L},(_,i)=>chars[i]?`<span class="f">${esc(chars[i])}</span>`:`<span class="g">${esc(known[i]||'')}</span>`).join('');
+  preview={};cellsOf(cur).forEach(([r,c],i)=>{if(chars[i])preview[key(r,c)]=chars[i]});
+  if(n>=0)render();
+}
+$('form').addEventListener('submit',ev=>{
+  ev.preventDefault();if($('enter').disabled)return;
+  const st=state[bi],chars=[...ans.value];
+  cellsOf(cur).forEach(([r,c],i)=>{const k=key(r,c);st.val[k]=chars[i];delete st.bad[k]});
+  closeSheet();
+});
+
+$('check').onclick=()=>{
+  const b=BOARDS[bi],st=state[bi],S=sol(b);st.bad={};
+  Object.keys(S).forEach(k=>{if(st.val[k]!==S[k])st.bad[k]=true});
+  b.entries.forEach((e,i)=>{if(cellsOf(e).some(([r,c])=>st.bad[key(r,c)]))st.wrongs[i]++});
+  if(!Object.keys(st.bad).length){st.solved=true;render();$('doneNext').hidden=bi>=BOARDS.length-1;setTimeout(()=>showModal('doneModal'),450)}
+  else{render();$('grid').animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:260})}
+};
+
+function showModal(id){$('scrim').classList.add('on');$(id).classList.add('on')}
+function hideModal(id){$('scrim').classList.remove('on');$(id).classList.remove('on')}
+
+function renderGens(){
+  const row=g=>`<button class="opt" role="radio" aria-checked="${pick===g.id}" aria-disabled="${!g.on}" data-g="${g.id}"><span class="radio"></span><span class="tx"><span class="a">${esc(g.a)}</span><span class="b">${esc(g.b)}</span></span>${g.on?'':'<span class="s">준비 중</span>'}</button>`;
+  $('genList').innerHTML=GENS.map(row).join('');
+  $('gkList').innerHTML=GK.map(row).join('');
+  $('rndList').innerHTML=row({id:'random',a:'랜덤',b:'준비된 퍼즐 중 하나를 바로 열어요',on:true});
+  $('genOk').disabled=!pick;
+}
+document.addEventListener('click',ev=>{
+  const o=ev.target.closest('.opt');if(!o||o.getAttribute('aria-disabled')==='true')return;
+  pick=o.dataset.g;renderGens();
+});
+function show(id){['start','list','play'].forEach(x=>$(x).classList.toggle('on',x===id));window.scrollTo(0,0)}
+function mini(b,st){
+  const S=sol(b);let h='';
+  for(const k in S){const [r,c]=k.split(',').map(Number);h+=`<rect x="${c*10+1}" y="${r*10+1}" width="9" height="9" rx="1.5" ${st&&st.solved?'fill="currentColor"':st&&st.val[k]?'fill="url(#hatch)" stroke="currentColor" stroke-width="1"':'fill="none" stroke="currentColor" stroke-width="1"'}/>`}
+  return `<svg class="mini" viewBox="0 0 101 101" aria-hidden="true">${h}</svg>`;
+}
+function lockMini(){let h='';for(let r=0;r<10;r++)for(let c=0;c<10;c++)h+=`<circle cx="${c*10+5.5}" cy="${r*10+5.5}" r="1" fill="currentColor" opacity=".35"/>`;return `<svg class="mini" viewBox="0 0 101 101" aria-hidden="true">${h}</svg>`}
+function renderList(){
+  const cat=CATS.find(x=>x.id===dk);
+  $('listTitle').textContent=cat.chip;
+  const done=state.filter(x=>x.solved).length;
+  $('listMeta').textContent=`퍼즐 ${BOARDS.length}개 준비됨 · ${done}개 완료`;
+  $('genLabel').textContent=cat.chip;
+  let h='';
+  for(let i=0;i<SLOTS;i++){
+    const b=BOARDS[i];
+    if(!b){h+=`<div class="pc lock" aria-label="퍼즐 ${i+1} 준비 중">${lockMini()}<div class="row"><span class="nm">퍼즐 ${i+1}</span></div><span class="st">준비 중</span></div>`;continue}
+    const st=state[i],sv=b.stars||1,stt=st.solved?'완료':Object.keys(st.val).length?'푸는 중':'';
+    h+=`<button class="pc ${st.solved?'done':''}" data-i="${i}" aria-label="퍼즐 ${i+1}, 난이도 별 ${sv}개${stt?', '+stt:''}">${mini(b,st)}<div class="row"><span class="nm">퍼즐 ${i+1}</span><span class="stars">${'★'.repeat(sv)}<i>${'★'.repeat(3-sv)}</i></span></div><span class="st">${stt}</span></button>`;
+  }
+  $('cards').innerHTML=h;
+}
+$('cards').addEventListener('click',ev=>{const c=ev.target.closest('.pc[data-i]');if(c)openPuzzle(+c.dataset.i)});
+function openList(k){useGen(k);renderList();show('list')}
+function openPuzzle(i){
+  bi=i;$('playCat').textContent=CATS.find(x=>x.id===dk).chip;show('play');
+  const st=state[bi];render();
+  if(!st.shown)setTimeout(()=>{st.shown=true;render();setTimeout(()=>{st.anim=true;render()},1600)},220);
+}
+$('genOk').onclick=()=>{
+  gen=pick;hideModal('genModal');
+  if(gen==='random'){
+    const pool=CATS.filter(g=>g.on&&DATA[g.id]);const g=pool[Math.floor(Math.random()*pool.length)];
+    useGen(g.id);renderList();openPuzzle(Math.floor(Math.random()*BOARDS.length));
+  }else openList(gen);
+};
+$('genChip').onclick=()=>{pick=gen==='random'?null:gen;renderGens();showModal('genModal')};
+
+$('back').onclick=()=>{closeSheet();renderList();show('list')};
+$('doneNext').onclick=()=>{hideModal('doneModal');if(bi<BOARDS.length-1)openPuzzle(bi+1);else{renderList();show('list')}};
+$('doneList').onclick=()=>{hideModal('doneModal');renderList();show('list')};
+$('go').onclick=()=>{
+  initState();useGen('teen');gen=null;pick=null;bi=0;renderGens();
+  if(!dk||!DATA[dk])useGen('teen');renderList();show('list');
+  setTimeout(()=>showModal('genModal'),200);
+};
+$('home').onclick=()=>{hideModal('genModal');show('start')};
+
+if(window.visualViewport){
+  const vv=window.visualViewport;
+  const fit=()=>{const off=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);$('sheet').style.setProperty('--kb',(-off)+'px')};
+  vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);
+}
+document.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape'){if($('sheet').classList.contains('on'))closeSheet()}
+});
+initState();
+}
+</script>
+</body>
+</html>
