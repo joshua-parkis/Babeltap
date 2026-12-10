@@ -46,6 +46,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .cta:active{transform:scale(.97)}
 .cta:disabled{background:var(--fill);color:var(--ink3);cursor:default}
 .spacer{flex:1}
+#daily{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:60px}
+#daily small{font-size:12px;font-weight:500;opacity:.7}
+#start .cta.ghost{margin-top:8px;height:48px}
 </style>
 <section id="start" class="screen on">
   <div class="spacer"></div>
@@ -59,7 +62,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   <p class="kr">바벨탑</p>
   <p class="sub">서로 다른 세대의 말을<br>낱말퀴즈로 다시 잇습니다</p>
   <div class="spacer"></div>
-  <button class="cta" id="go">시작하기</button>
+  <button class="cta" id="daily"><span>오늘의 퍼즐</span><small id="dailyDate"></small></button>
+  <button class="cta ghost" id="go">세대별로 골라 풀기</button>
 </section>
 
 <style>
@@ -190,12 +194,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 </style>
 <div class="scrim" id="scrim"></div>
 <div class="modal" id="genModal" role="dialog" aria-modal="true" aria-labelledby="genH">
-  <h3 id="genH">무엇을 풀어볼까요?</h3>
-  <p class="d">세대의 말이나 상식 주제를 골라 보세요</p>
+  <h3 id="genH">어느 세대의 말을 풀어볼까요?</h3>
+  <p class="d">고른 세대가 즐겨 쓰던 말로 퍼즐이 채워져요</p>
   <p class="grp">세대</p>
   <div class="list" id="genList" role="radiogroup"></div>
-  <p class="grp">상식</p>
-  <div class="list" id="gkList" role="radiogroup"></div>
+  <div id="gkWrap" hidden><p class="grp">상식</p>
+  <div class="list" id="gkList" role="radiogroup"></div></div>
   <div class="list rnd" id="rndList" role="radiogroup"></div>
   <button class="cta" id="genOk" disabled>확인</button>
 </div>
@@ -273,15 +277,39 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .done .big{width:64px;height:64px;border-radius:32px;background:var(--ink);color:var(--card);display:grid;place-items:center;margin:0 auto 14px}
 .done .big svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
 </style>
+<style>
+#doneModal{padding-top:22px}
+.done{text-align:center;padding:4px 10px 12px}
+.stats{display:flex;justify-content:center;gap:22px;margin:12px 0 4px}
+.stats div{display:flex;flex-direction:column;align-items:center}
+.stats b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--ink2)}
+.blocks{font-size:18px;letter-spacing:2px;margin:8px 0 0;color:var(--ink)}
+.exp{margin:14px 0 0;background:var(--card);border-radius:14px;overflow:hidden;text-align:left}
+.exp h4{margin:0;padding:12px 14px 6px;font-size:13px;color:var(--ink2);font-weight:600}
+.ex{display:flex;gap:12px;padding:10px 14px;align-items:flex-start;border-top:.5px solid var(--line)}
+.ex .i{width:36px;height:36px;flex:none}
+.ex .i svg{width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.ex .i .f{fill:var(--ink)}.ex .i .h{fill:url(#hatch)}
+.ex b{display:block;font-size:16px}
+.ex p{margin:2px 0 0;font-size:14px;color:var(--ink2);line-height:1.45;word-break:keep-all}
+.ex .re{font-size:11px;color:var(--red);font-weight:600;margin-left:6px}
+.toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));z-index:60;transform:translate(-50%,20px);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:.25s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
 <div class="modal" id="doneModal" role="dialog" aria-modal="true" aria-labelledby="doneH">
   <div class="done">
-    <div class="big"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <h3 id="doneH">모두 맞혔어요</h3>
-    <p class="d" id="doneD" style="margin-bottom:0">한 층을 더 쌓았어요</p>
+    <p class="d" id="doneD" style="margin-bottom:0"></p>
+    <div class="stats"><div><b id="stTime">0:00</b><span>걸린 시간</span></div><div><b id="stFirst">0/0</b><span>한 번에 맞힘</span></div></div>
+    <p class="blocks" id="stBlocks" aria-hidden="true"></p>
   </div>
-  <button class="cta" id="doneNext">다음 퍼즐</button>
+  <button class="cta" id="doneShare">결과 공유하기</button>
+  <div class="exp"><h4>알고 나면 더 재밌는 말</h4><div id="expList"></div></div>
+  <button class="cta" id="doneNext" style="margin-top:14px">다음 퍼즐</button>
   <button class="cta ghost" id="doneList">목록으로</button>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 </div>
 <script>
@@ -405,9 +433,9 @@ const GENS=[
  {id:'z',a:'Z세대',b:'1995–2006년생 · 지금 20–31세',chip:'Z세대',on:true},
  {id:'teen',a:'10대 · 잘파세대',b:'2007년생 이후 · Z세대 끝자락과 알파세대',chip:'10대',on:true}];
 const GK=[
- {id:'society',a:'사회',b:'선거·복지·환경처럼 우리 사회를 움직이는 말',chip:'사회 상식',on:true},
- {id:'economy',a:'경제',b:'물가·금리·세금처럼 돈과 생활에 얽힌 말',chip:'경제 상식',on:true},
- {id:'culture',a:'문화',b:'전통 예술·명절·우리 글처럼 문화를 담은 말',chip:'문화 상식',on:true}];
+ {id:'society',a:'사회',b:'선거·복지·환경처럼 우리 사회를 움직이는 말',chip:'사회 상식',on:false},
+ {id:'economy',a:'경제',b:'물가·금리·세금처럼 돈과 생활에 얽힌 말',chip:'경제 상식',on:false},
+ {id:'culture',a:'문화',b:'전통 예술·명절·우리 글처럼 문화를 담은 말',chip:'문화 상식',on:false}];
 const CATS=[...GENS,...GK],SLOTS=12;
 let BOARDS=DATA.teen,dk='teen',ST={};
 const N=10,$=id=>document.getElementById(id);
@@ -415,7 +443,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let bi=0,state=[],gen=null,pick=null,cur=null,curCell=null;
 
 function cellsOf(e){return [...e.answer].map((ch,i)=>e.dir==='A'?[e.r,e.c+i]:[e.r+i,e.c])}
-function initState(){ST={};for(const k in DATA)ST[k]=DATA[k].map(b=>({val:{},bad:{},wrongs:b.entries.map(()=>0),solved:false,shown:false}));state=ST[dk]}
+const LS='babeltap.v1';
+function loadSaved(){try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(_){return {}}}
+function save(){try{const o={};for(const k in ST)o[k]=ST[k].map(x=>({val:x.val,wrongs:x.wrongs,solved:x.solved,ms:x.ms||0,first:x.first}));localStorage.setItem(LS,JSON.stringify(o))}catch(_){}}
+function initState(){const sv=loadSaved();ST={};for(const k in DATA)ST[k]=DATA[k].map((b,i)=>{const o=(sv[k]||[])[i]||{};const ok=o.wrongs&&o.wrongs.length===b.entries.length;return {val:ok?o.val||{}:{},bad:{},wrongs:ok?o.wrongs:b.entries.map(()=>0),solved:ok&&!!o.solved,ms:ok?o.ms||0:0,first:ok?o.first:null,shown:false}});state=ST[dk]}
 function useGen(k){dk=k;BOARDS=DATA[k];state=ST[k]}
 const key=(r,c)=>r+','+c;
 function sol(b){const m={};b.entries.forEach(e=>cellsOf(e).forEach(([r,c],i)=>m[key(r,c)]=e.answer[i]));return m}
@@ -544,7 +575,7 @@ function sync(){
 $('form').addEventListener('submit',ev=>{
   ev.preventDefault();if($('enter').disabled)return;
   const st=state[bi],chars=[...ans.value];
-  cellsOf(cur).forEach(([r,c],i)=>{const k=key(r,c);st.val[k]=chars[i];delete st.bad[k]});
+  cellsOf(cur).forEach(([r,c],i)=>{const k=key(r,c);st.val[k]=chars[i];delete st.bad[k]});save();
   closeSheet();
 });
 
@@ -552,10 +583,35 @@ $('check').onclick=()=>{
   const b=BOARDS[bi],st=state[bi],S=sol(b);st.bad={};
   Object.keys(S).forEach(k=>{if(st.val[k]!==S[k])st.bad[k]=true});
   b.entries.forEach((e,i)=>{if(cellsOf(e).some(([r,c])=>st.bad[key(r,c)]))st.wrongs[i]++});
-  if(!Object.keys(st.bad).length){st.solved=true;render();$('doneNext').hidden=bi>=BOARDS.length-1;setTimeout(()=>showModal('doneModal'),450)}
-  else{render();$('grid').animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:260})}
+  if(!Object.keys(st.bad).length){tick();st.solved=true;if(!st.first)st.first={ms:st.ms,wr:st.wrongs.slice()};save();render();setTimeout(showResult,450)}
+  else{save();render();$('grid').animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:260})}
 };
 
+let openedAt=0,daily=null;
+function tick(){if(openedAt){const st=state[bi];st.ms=(st.ms||0)+(Date.now()-openedAt);openedAt=Date.now()}}
+const fmt=ms=>{const t=Math.round(ms/1000);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+function blocks(wr){return wr.map(w=>w?'□':'■').join('')}
+function showResult(){
+  const b=BOARDS[bi],st=state[bi],f=st.first||{ms:st.ms,wr:st.wrongs},cat=CATS.find(x=>x.id===dk);
+  const n=f.wr.length,ok=f.wr.filter(w=>!w).length;
+  $('doneD').textContent=(daily?'오늘의 퍼즐 · ':'')+cat.chip+' 퍼즐 '+(bi+1)+' '+'★'.repeat(b.stars||1);
+  $('stTime').textContent=fmt(f.ms);$('stFirst').textContent=ok+'/'+n;$('stBlocks').textContent=blocks(f.wr);
+  $('expList').innerHTML=b.entries.map((e,i)=>{const ic=ICONS[ICON_OF[e.answer]]||ICONS[CAT_ICON[dk]];return `<div class="ex"><span class="i">${ic?`<svg viewBox="0 0 48 48">${ic}</svg>`:''}</span><div><b>${esc(e.answer)}${f.wr[i]?'<span class="re">다시 풂</span>':''}</b><p>${esc(e.hint)}</p></div></div>`}).join('');
+  $('doneNext').hidden=!!daily||bi>=BOARDS.length-1;
+  $('doneList').textContent=daily?'처음으로':'목록으로';
+  showModal('doneModal');$('doneModal').scrollTop=0;
+}
+const SITE='https://joshua-parkis.github.io/Babeltap/';
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),1800)}
+$('doneShare').onclick=async()=>{
+  const b=BOARDS[bi],st=state[bi],f=st.first||{ms:st.ms,wr:st.wrongs},cat=CATS.find(x=>x.id===dk);
+  const ok=f.wr.filter(w=>!w).length;
+  const head=daily?`바벨탑 오늘의 퍼즐 ${daily}`:`바벨탑 · ${cat.chip} 퍼즐 ${bi+1} ${'★'.repeat(b.stars||1)}`;
+  const url=SITE+'#p-'+dk+'-'+(bi+1);
+  const text=`${head}\n${blocks(f.wr)}\n${fmt(f.ms)} 만에 풀었어요 · 한 번에 ${ok}/${f.wr.length}\n이 말들, 알아요? 같이 풀어 봐요 👉 ${url}`;
+  try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(text);toast('결과를 복사했어요. 단톡방에 붙여 넣어 보세요')}catch(_){toast('복사할 수 없는 환경이에요')}
+};
 function showModal(id){$('scrim').classList.add('on');$(id).classList.add('on')}
 function hideModal(id){$('scrim').classList.remove('on');$(id).classList.remove('on')}
 
@@ -594,8 +650,8 @@ function renderList(){
 }
 $('cards').addEventListener('click',ev=>{const c=ev.target.closest('.pc[data-i]');if(c)openPuzzle(+c.dataset.i)});
 function openList(k){useGen(k);renderList();show('list')}
-function openPuzzle(i){
-  bi=i;$('playCat').textContent=CATS.find(x=>x.id===dk).chip;show('play');
+function openPuzzle(i,isDaily){
+  daily=isDaily||null;bi=i;$('playCat').textContent=daily?'오늘의 퍼즐':CATS.find(x=>x.id===dk).chip;show('play');openedAt=Date.now();
   const st=state[bi];render();
   if(!st.shown)setTimeout(()=>{st.shown=true;render();setTimeout(()=>{st.anim=true;render()},1600)},220);
 }
@@ -608,11 +664,11 @@ $('genOk').onclick=()=>{
 };
 $('genChip').onclick=()=>{pick=gen==='random'?null:gen;renderGens();showModal('genModal')};
 
-$('back').onclick=()=>{closeSheet();renderList();show('list')};
-$('doneNext').onclick=()=>{hideModal('doneModal');if(bi<BOARDS.length-1)openPuzzle(bi+1);else{renderList();show('list')}};
-$('doneList').onclick=()=>{hideModal('doneModal');renderList();show('list')};
+$('back').onclick=()=>{tick();openedAt=0;save();closeSheet();if(daily){daily=null;show('start')}else{renderList();show('list')}};
+$('doneNext').onclick=()=>{hideModal('doneModal');openedAt=0;if(bi<BOARDS.length-1)openPuzzle(bi+1);else{renderList();show('list')}};
+$('doneList').onclick=()=>{hideModal('doneModal');openedAt=0;if(daily){daily=null;show('start')}else{renderList();show('list')}};
 $('go').onclick=()=>{
-  initState();useGen('teen');gen=null;pick=null;bi=0;renderGens();
+  gen=null;pick=null;bi=0;renderGens();
   if(!dk||!DATA[dk])useGen('teen');renderList();show('list');
   setTimeout(()=>showModal('genModal'),200);
 };
@@ -626,7 +682,15 @@ if(window.visualViewport){
 document.addEventListener('keydown',ev=>{
   if(ev.key==='Escape'){if($('sheet').classList.contains('on'))closeSheet()}
 });
-initState();
+// 오늘의 퍼즐: 날짜마다 모두 같은 퍼즐
+function today(){const d=new Date();return {y:d.getFullYear(),m:d.getMonth()+1,d:d.getDate()}}
+function dailyPick(){const t=today();const pool=[];GENS.filter(g=>g.on).forEach(g=>DATA[g.id].forEach((_,i)=>pool.push([g.id,i])));const day=Math.floor(Date.UTC(t.y,t.m-1,t.d)/864e5);return pool[(day*37)%pool.length]}
+{const t=today();$('dailyDate').textContent=`${t.m}월 ${t.d}일 · 모두 같은 퍼즐`}
+$('daily').onclick=()=>{const t=today(),[k,i]=dailyPick();useGen(k);openPuzzle(i,`${t.m}월 ${t.d}일`)};
+initState();useGen('teen');
+// 공유 링크로 들어오면 그 퍼즐을 바로 열기 (#p-teen-3)
+function fromHash(){const m=/^#p-([a-z]+)-(\d+)$/.exec(location.hash||'');if(!m||!DATA[m[1]])return;const i=+m[2]-1;if(!DATA[m[1]][i])return;useGen(m[1]);openPuzzle(i)}
+fromHash();window.addEventListener('hashchange',fromHash);
 }
 </script>
 </body>
