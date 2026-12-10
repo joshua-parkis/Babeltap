@@ -133,9 +133,57 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .dw.lk b{color:var(--ink3);font-weight:500;font-size:12px}
 .empty{margin:30px 24px;text-align:center;color:var(--ink2);font-size:15px}
 </style>
+<style>
+#onboard{padding:calc(30px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.ob-step{font-size:13px;font-weight:700;color:var(--ink2);letter-spacing:.04em;margin:0 4px}
+.ob h2{margin:6px 4px 6px;font-size:30px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
+.ob p.d{margin:0 4px 18px;color:var(--ink2);font-size:15px}
+.ob .list{margin-bottom:16px}
+.ob .opt .tag{font-size:11px;font-weight:700;color:var(--ink2);border:1px solid var(--line);border-radius:8px;padding:2px 6px;white-space:nowrap}
+.ob .row2{display:flex;gap:8px;margin-top:auto}
+.ob .row2 .cta{margin-top:0}
+.gl{display:flex;flex-direction:column;gap:10px;padding:0 16px}
+.gc{background:var(--paper);border-radius:18px;padding:16px;text-align:left;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.04);transition:transform .15s}
+.gc:active{transform:scale(.98)}
+.gc .i{width:52px;height:52px}
+.gc .i svg{width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.gc .i .f{fill:var(--ink)}.gc .i .h{fill:url(#hatch)}
+.gc b{display:block;font-size:18px;font-weight:700;letter-spacing:-.02em}
+.gc small{display:block;font-size:13px;color:var(--ink2);margin-top:1px}
+.gc .prog{margin-top:8px;height:5px}
+.gc .bd{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.gc .bd span{font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px;background:var(--ink);color:var(--paper)}
+.gc .bd span.o{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.gc .n{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gc .chev{width:8px;height:14px;stroke:var(--ink3);fill:none;stroke-width:2.2}
+.pcards{display:flex;flex-direction:column;gap:12px;margin:0 16px 14px}
+.pcard{background:var(--paper);border-radius:22px;padding:16px;display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center;box-shadow:0 1px 2px rgba(0,0,0,.05),0 8px 26px rgba(0,0,0,.06)}
+.pcard svg.mini{width:84px;height:84px}
+.pcard .k{font-size:12px;font-weight:700;color:var(--ink2);letter-spacing:.04em}
+.pcard h3{margin:3px 0 3px;font-size:18px;font-weight:700;letter-spacing:-.02em;line-height:1.3;word-break:keep-all}
+.pcard p{margin:0;font-size:13px;color:var(--ink2)}
+.pcard .cta{margin-top:10px;height:40px;font-size:15px}
+.sec{margin:18px 20px 8px;font-size:13px;font-weight:700;color:var(--ink2);letter-spacing:.04em;display:flex;justify-content:space-between;align-items:center}
+.sec button{font-size:13px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+</style>
+<section id="onboard" class="screen ob">
+  <p class="ob-step" id="obStep">1 / 2</p>
+  <h2 id="obH">나는 어느 세대인가요?</h2>
+  <p class="d" id="obD">내 세대의 말로 감각을 확인하고, 도전장을 보낼 때도 함께 보여요</p>
+  <div class="list" id="obList" role="radiogroup"></div>
+  <div class="row2"><button class="cta ghost" id="obBack" hidden>이전</button><button class="cta" id="obNext" disabled>다음</button></div>
+</section>
+<section id="gens" class="screen">
+  <div class="big"><small id="gensSum"></small><h2>세대별 퍼즐</h2></div>
+  <div class="gl" id="gensList"></div>
+  <div style="padding:14px 16px 0"><button class="cta ghost" id="rndGo">아무 세대나 랜덤으로 한 판</button></div>
+</section>
 <section id="today" class="screen">
   <div class="big"><small id="tDate"></small><h2>오늘</h2></div>
   <div class="tcard" id="tCard"></div>
+  <div class="sec"><span>이어서 풀기</span><button type="button" id="tSet">세대 바꾸기</button></div>
+  <div class="pcards" id="pCards"></div>
+  <div class="sec"><span>연속 기록</span></div>
   <div class="streak" id="streak"></div>
 </section>
 <section id="dex" class="screen">
@@ -146,7 +194,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 </section>
 <nav class="tabbar" id="tabbar" aria-label="메뉴">
   <button data-t="today" aria-current="page"><svg viewBox="0 0 28 28"><rect x="4" y="6" width="20" height="18" rx="4"/><path d="M4 11h20M10 3v5M18 3v5"/><rect class="fl" x="9" y="15" width="5" height="5" rx="1.2"/></svg>오늘</button>
-  <button data-t="list"><svg viewBox="0 0 28 28"><rect class="fl" x="4" y="4" width="8" height="8" rx="1.5"/><rect x="16" y="4" width="8" height="8" rx="1.5"/><rect x="4" y="16" width="8" height="8" rx="1.5"/><rect class="fl" x="16" y="16" width="8" height="8" rx="1.5"/></svg>세대별 퍼즐</button>
+  <button data-t="gens"><svg viewBox="0 0 28 28"><rect class="fl" x="4" y="4" width="8" height="8" rx="1.5"/><rect x="16" y="4" width="8" height="8" rx="1.5"/><rect x="4" y="16" width="8" height="8" rx="1.5"/><rect class="fl" x="16" y="16" width="8" height="8" rx="1.5"/></svg>세대별 퍼즐</button>
   <button data-t="dex"><svg viewBox="0 0 28 28"><path d="M6 5h13a3 3 0 013 3v15H9a3 3 0 01-3-3z"/><path class="fl" d="M6 20a3 3 0 013-3h13v6H9a3 3 0 01-3-3z"/><path d="M11 9h7M11 12.5h5"/></svg>말 도감</button>
 </nav>
 
@@ -170,9 +218,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 </style>
 <section id="list" class="screen">
   <nav class="nav">
-    <span class="icon" aria-hidden="true"></span>
+    <button class="icon" id="listBack" aria-label="세대 목록으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <span class="t">세대별 퍼즐</span>
-    <button class="chip" id="genChip" aria-label="주제 바꾸기"><span id="genLabel">주제 선택</span><svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg></button>
+    <span class="icon" aria-hidden="true"></span>
+    <button hidden class="chip" id="genChip" aria-label="주제 바꾸기"><span id="genLabel">주제 선택</span><svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg></button>
   </nav>
   <div class="lhead"><h2 id="listTitle">퍼즐</h2><p id="listMeta"></p></div>
   <div class="cards" id="cards"></div>
@@ -264,10 +313,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .list.rnd{margin-top:10px}
 .grp{margin:14px 14px 6px;font-size:13px;color:var(--ink2);font-weight:600}
 .modal{max-height:calc(100dvh - 32px)}
+.mx{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:15px;background:var(--fill);display:grid;place-items:center;z-index:2}
+.mx svg{width:12px;height:12px;stroke:var(--ink2);stroke-width:2.6;stroke-linecap:round;fill:none}
+#genH,#meH{padding:0 30px}
 .modal .cta{margin-top:16px}
 </style>
 <div class="scrim" id="scrim"></div>
 <div class="modal" id="genModal" role="dialog" aria-modal="true" aria-labelledby="genH">
+  <button class="mx" type="button" aria-label="닫기" data-close="genModal"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
   <h3 id="genH">어느 세대의 말을 풀어볼까요?</h3>
   <p class="d">고른 세대가 즐겨 쓰던 말로 퍼즐이 채워져요</p>
   <p class="grp">세대</p>
@@ -414,6 +467,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal" id="storyModal" role="dialog" aria-modal="true" aria-labelledby="smWord">
+  <button class="mx" type="button" aria-label="닫기" data-close="storyModal"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
   <div class="story" style="padding-top:8px">
     <div class="sic" id="smIc" aria-hidden="true"></div>
     <p class="sok" id="smCat"></p>
@@ -423,6 +477,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   </div>
 </div>
 <div class="modal" id="meModal" role="dialog" aria-modal="true" aria-labelledby="meH">
+  <button class="mx" type="button" aria-label="닫기" data-close="meModal"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
   <h3 id="meH">나는 어느 세대인가요?</h3>
   <p class="d">공유할 때 "○○세대가 풀었어요"로 함께 보여요. 한 번만 고르면 돼요.</p>
   <div class="list" id="meList" role="radiogroup"></div>
@@ -751,7 +806,7 @@ function showResult(){
   $('expList').innerHTML=b.entries.map((e,i)=>{const ic=ICONS[ICON_OF[e.answer]]||ICONS[CAT_ICON[dk]];return `<div class="ex"><span class="i">${ic?`<svg viewBox="0 0 48 48">${ic}</svg>`:''}</span><div><b>${esc(e.answer)}${f.wr[i]?'<span class="re">다시 풂</span>':''}</b><p>${esc(e.hint)}</p></div></div>`}).join('');
   $('expList').querySelectorAll('.ex').forEach((el,i)=>{el.style.cursor='pointer';el.onclick=()=>{hideModal('doneModal');open(b.entries[i],key(b.entries[i].r,b.entries[i].c))}});
   $('doneNext').hidden=!!daily||bi>=BOARDS.length-1;
-  $('doneList').textContent=daily?'오늘 화면으로':'목록으로';
+  $('doneList').textContent=(daily||origin==='today')?'오늘 화면으로':'목록으로';
   // 도전장 비교
   if(challenge){const me=f.ms,ok2=ok,them=challenge;const win=ok2>them.ok||(ok2===them.ok&&me<them.ms);const tie=ok2===them.ok&&Math.round(me/1000)===Math.round(them.ms/1000);
     $('vsRes').innerHTML=`<div>나 <b>${fmt(me)}</b> · 한 번에 ${ok2} &nbsp;vs&nbsp; ${esc(genName(them.gen))} <b>${fmt(them.ms)}</b> · 한 번에 ${them.ok}</div><div style="margin-top:4px;font-weight:700">${tie?'무승부예요!':win?'이겼어요! 도전장을 되돌려 보내 보세요':'아쉽게 졌어요. 다른 퍼즐로 설욕해 보세요'}</div>`;$('vsRes').hidden=false}
@@ -786,11 +841,22 @@ document.addEventListener('click',ev=>{
   pick=o.dataset.g;renderGens();
 });
 let tab='today';
-function show(id){['start','list','play','today','dex'].forEach(x=>$(x).classList.toggle('on',x===id));
-  const t=['today','list','dex'].includes(id);$('tabbar').classList.toggle('on',t);if(t){tab=id;$('tabbar').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===id?'page':'false'))}
+function show(id){['start','onboard','gens','list','play','today','dex'].forEach(x=>$(x).classList.toggle('on',x===id));
+  const t=['today','gens','list','dex'].includes(id);$('tabbar').classList.toggle('on',t);if(t){tab=id==='list'?'gens':id;$('tabbar').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===tab?'page':'false'))}
   window.scrollTo(0,0)}
 $('tabbar').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;goTab(b.dataset.t)});
-function goTab(t){if(t==='today')renderToday();if(t==='list'){if(!gen){useGen(dk||'teen')}renderList()}if(t==='dex')renderDex();show(t)}
+function goTab(t){if(t==='list')t='gens';if(t==='today')renderToday();if(t==='gens')renderGensScreen();if(t==='dex')renderDex();show(t)}
+let origin='list';
+function renderGensScreen(){
+  const on=GENS.filter(g=>g.on);let tot=0,done=0;
+  $('gensList').innerHTML=on.map(g=>{const sts=ST[g.id],n=sts.filter(x=>x.solved).length;tot+=sts.length;done+=n;
+    const ic=ICONS[CAT_ICON[g.id]];const bd=(g.id===me?'<span>나의 세대</span>':'')+(g.id===want?'<span class="o">궁금한 세대</span>':'');
+    return `<button class="gc" data-g="${g.id}"><span class="i">${ic?`<svg viewBox="0 0 48 48">${ic}</svg>`:''}</span><span><b>${esc(g.a)}</b><small>${esc(g.b)}</small>${bd?`<span class="bd">${bd}</span>`:''}<span class="prog" style="display:block"><i style="width:${n/sts.length*100}%"></i></span></span><span class="n">${n}/${sts.length}</span></button>`}).join('');
+  $('gensSum').textContent=`완료한 퍼즐 ${done} / ${tot}`;
+}
+$('gensList').addEventListener('click',ev=>{const b=ev.target.closest('.gc');if(!b)return;gen=b.dataset.g;useGen(gen);renderList();show('list')});
+$('listBack').onclick=()=>goTab('gens');
+$('rndGo').onclick=()=>{const pool=GENS.filter(g=>g.on);const g=pool[Math.floor(Math.random()*pool.length)];useGen(g.id);gen=g.id;renderList();origin='list';openPuzzle(Math.floor(Math.random()*BOARDS.length))};
 function mini(b,st){
   const S=sol(b);let h='';
   for(const k in S){const [r,c]=k.split(',').map(Number);h+=`<rect x="${c*10+1}" y="${r*10+1}" width="9" height="9" rx="1.5" ${st&&st.solved?'fill="currentColor"':st&&st.val[k]?'fill="url(#hatch)" stroke="currentColor" stroke-width="1"':'fill="none" stroke="currentColor" stroke-width="1"'}/>`}
@@ -812,7 +878,7 @@ function renderList(){
   }
   $('cards').innerHTML=h;
 }
-$('cards').addEventListener('click',ev=>{const c=ev.target.closest('.pc[data-i]');if(c)openPuzzle(+c.dataset.i)});
+$('cards').addEventListener('click',ev=>{const c=ev.target.closest('.pc[data-i]');if(c){origin='list';openPuzzle(+c.dataset.i)}});
 function openList(k){useGen(k);renderList();show('list')}
 function openPuzzle(i,isDaily){
   daily=isDaily||null;bi=i;$('playCat').textContent=daily?'오늘의 퍼즐':CATS.find(x=>x.id===dk).chip;show('play');openedAt=Date.now();
@@ -829,10 +895,10 @@ $('genOk').onclick=()=>{
 $('genChip').onclick=()=>{pick=gen==='random'?null:gen;renderGens();showModal('genModal')};
 
 $('back').onclick=()=>{tick();openedAt=0;save();closeSheet();leavePuzzle()};
-function leavePuzzle(){const wasDaily=!!daily;daily=null;challenge=null;$('vsBan').hidden=true;if(wasDaily){useGen(dk);goTab('today')}else{renderList();show('list')}}
+function leavePuzzle(){const wasDaily=!!daily;daily=null;challenge=null;$('vsBan').hidden=true;if(wasDaily||origin==='today'){useGen(dk);goTab('today')}else{renderList();show('list')}}
 $('doneNext').onclick=()=>{hideModal('doneModal');openedAt=0;challenge=null;$('vsBan').hidden=true;if(bi<BOARDS.length-1)openPuzzle(bi+1);else{renderList();show('list')}};
 $('doneList').onclick=()=>{hideModal('doneModal');openedAt=0;leavePuzzle()};
-$('go').onclick=()=>{try{localStorage.setItem('babeltap.seen','1')}catch(_){}goTab('today')};
+$('go').onclick=()=>{try{localStorage.setItem('babeltap.seen','1')}catch(_){}if(!me||!want)openOnboard();else goTab('today')};
 
 if(window.visualViewport){
   const vv=window.visualViewport;
@@ -854,7 +920,7 @@ function loadDaily(){const t=today(),[k,i]=dailyPick();let o=null;try{o=JSON.par
   const b=DATA[k][i];let st=freshSt(b);
   if(o&&o.date===t.s&&o.cat===k&&o.i===i&&o.st&&o.st.wrongs&&o.st.wrongs.length===b.entries.length)st=Object.assign(st,o.st);
   dailyObj={date:t.s,cat:k,i,st}}
-function openDaily(){const t=today();if(!dailyObj||dailyObj.date!==t.s)loadDaily();useGen(dailyObj.cat);state=ST[dk].slice();state[dailyObj.i]=dailyObj.st;openPuzzle(dailyObj.i,`${t.m}월 ${t.d}일`)}
+function openDaily(){origin='today';const t=today();if(!dailyObj||dailyObj.date!==t.s)loadDaily();useGen(dailyObj.cat);state=ST[dk].slice();state[dailyObj.i]=dailyObj.st;openPuzzle(dailyObj.i,`${t.m}월 ${t.d}일`)}
 // ── 연속 기록 + 쉬는 날 쿠폰 ──
 function getSk(){try{return Object.assign({days:[],frozen:[],coupons:0,best:0},JSON.parse(localStorage.getItem('babeltap.streak')||'{}'))}catch(_){return {days:[],frozen:[],coupons:0,best:0}}}
 function putSk(k){try{localStorage.setItem('babeltap.streak',JSON.stringify(k))}catch(_){}}
@@ -873,6 +939,7 @@ function renderToday(){
   const nd=st.done.filter(Boolean).length,stt=st.solved?'오늘 퍼즐 완료!':nd?`${nd}/${b.entries.length} 단어 맞힘`:'모두가 같은 퍼즐을 풀어요';
   $('tCard').innerHTML=`${mini(b,st)}<div><span class="k">오늘의 퍼즐</span><h3>${esc(cat.chip)} ${'★'.repeat(b.stars||1)}</h3><p>${esc(stt)}</p><button class="cta" id="tGo">${st.solved?'결과·이야기 다시 보기':nd?'이어 풀기':'풀기'}</button></div>`;
   $('tGo').onclick=()=>{openDaily();if(st.solved)setTimeout(showResult,500)};
+  renderPCards();
   const k=applyFreeze(getSk()),n=streakOf(k),all=new Set(k.days),fz=new Set(k.frozen);
   const now=new Date(),mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-((now.getDay()+6)%7));
   const wk=['월','화','수','목','금','토','일'].map((l,i)=>{const d=ymd(new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i));return `<div><i class="${all.has(d)?'on':fz.has(d)?'fz':''} ${d===t.s?'today':''}" aria-label="${l}요일 ${all.has(d)?'풀었음':fz.has(d)?'쿠폰 사용':''}"></i>${l}</div>`}).join('');
@@ -899,9 +966,37 @@ $('dexTabs').addEventListener('click',ev=>{const b=ev.target.closest('button');i
 $('dexGrid').addEventListener('click',ev=>{const b=ev.target.closest('.dw[data-w]');if(!b)return;const e=allWords(dexCat).find(x=>x.answer===b.dataset.w);if(!e)return;
   const ic=ICONS[ICON_OF[e.answer]]||ICONS[CAT_ICON[dexCat]];$('smIc').innerHTML=`<svg viewBox="0 0 48 48">${ic}</svg>`;$('smCat').textContent=CATS.find(x=>x.id===dexCat).chip+'의 말';$('smWord').textContent=e.answer;$('smTx').textContent=e.story||e.hint;showModal('storyModal')});
 $('smClose').onclick=()=>hideModal('storyModal');
+document.addEventListener('click',ev=>{const x=ev.target.closest('[data-close]');if(x){ev.stopPropagation();const id=x.dataset.close;$(id).classList.remove('on');$('scrim').classList.remove('on');if(id==='meModal')meCb=null}},true);
 // ── 나의 세대 (공유·도전장용) ──
 let me=null;try{me=localStorage.getItem('babeltap.me')}catch(_){}
 const genName=id=>{const g=GENS.find(x=>x.id===id);return g?g.chip:'누군가'};
+let want=null;try{want=localStorage.getItem('babeltap.want')}catch(_){}
+let obStep=1,obMe=null,obWant=null;
+function openOnboard(){obStep=1;obMe=me;obWant=want;renderOb();show('onboard')}
+function renderOb(){
+  const s1=obStep===1,cur=s1?obMe:obWant;
+  $('obStep').textContent=obStep+' / 2';
+  $('obH').textContent=s1?'나는 어느 세대인가요?':'어느 세대의 말이 궁금하세요?';
+  $('obD').textContent=s1?'내 세대의 말로 감각을 확인하고, 도전장을 보낼 때도 함께 보여요':'그 세대의 퍼즐을 오늘 화면에 이어서 풀 수 있게 올려 둘게요';
+  $('obList').innerHTML=GENS.map(g=>{const dis=!s1&&!g.on;const tag=!s1&&g.id===obMe?'<span class="tag">나의 세대</span>':'';return `<button class="opt" role="radio" aria-checked="${cur===g.id}" aria-disabled="${dis}" data-ob="${g.id}"><span class="radio"></span><span class="tx"><span class="a">${esc(g.a)}</span><span class="b">${esc(g.b)}</span></span>${tag}</button>`}).join('');
+  $('obNext').disabled=!cur;$('obNext').textContent=s1?'다음':'시작하기';$('obBack').hidden=s1;
+}
+$('obList').addEventListener('click',ev=>{const o=ev.target.closest('[data-ob]');if(!o||o.getAttribute('aria-disabled')==='true')return;ev.stopPropagation();if(obStep===1)obMe=o.dataset.ob;else obWant=o.dataset.ob;renderOb()});
+$('obBack').onclick=()=>{obStep=1;renderOb()};
+$('obNext').onclick=()=>{if(obStep===1){obStep=2;if(!obWant||obWant===obMe)obWant=GENS.find(g=>g.on&&g.id!==obMe).id;renderOb();return}
+  me=obMe;want=obWant;try{localStorage.setItem('babeltap.me',me);localStorage.setItem('babeltap.want',want)}catch(_){}goTab('today')};
+$('tSet').onclick=openOnboard;
+function nextIdx(k){const sts=ST[k];let i=sts.findIndex(x=>!x.solved&&Object.keys(x.val).length);if(i<0)i=sts.findIndex(x=>!x.solved);return i}
+function renderPCards(){
+  const mk=(k,kick,title,sub)=>{const g=GENS.find(x=>x.id===k);if(!g||!g.on)return '';const sts=ST[k],n=sts.filter(x=>x.solved).length,i=nextIdx(k);
+    if(i<0)return `<div class="pcard"><div></div><div><span class="k">${kick}</span><h3>${esc(g.chip)} 퍼즐을 모두 풀었어요!</h3><p>${n}/${sts.length} 완료 · 도감에서 이야기를 다시 볼 수 있어요</p></div></div>`;
+    const b=DATA[k][i],st=sts[i],nd=st.done.filter(Boolean).length;
+    return `<div class="pcard">${mini(b,st)}<div><span class="k">${kick}</span><h3>${title}</h3><p>${esc(g.chip)} 퍼즐 ${i+1} ${'★'.repeat(b.stars||1)} · ${n}/${sts.length} 완료${nd?` · ${nd}단어 푸는 중`:''}</p><button class="cta" data-pk="${k}" data-pi="${i}">${nd?'이어 풀기':'풀기'}</button></div></div>`};
+  if(!me||!want){$('pCards').innerHTML=`<div class="pcard" style="grid-template-columns:1fr"><div><h3>나의 세대와 궁금한 세대를 알려 주세요</h3><p>맞춤 퍼즐을 이어서 풀 수 있게 올려 둘게요</p><button class="cta" id="pSet">세대 고르기</button></div></div>`;$('pSet').onclick=openOnboard;return}
+  const mg=GENS.find(x=>x.id===me),wg=GENS.find(x=>x.id===want);
+  $('pCards').innerHTML=(mg.on?mk(me,'우리 세대 말',`${esc(mg.chip)}끼리는 말이 잘 통할까요?`):`<div class="pcard" style="grid-template-columns:1fr"><div><span class="k">우리 세대 말</span><h3>${esc(mg.chip)} 퍼즐은 준비 중이에요</h3><p>먼저 궁금한 세대의 말부터 풀어 보세요</p></div></div>`)+mk(want,'다른 세대 말',`${esc(wg.chip)}의 말, 얼마나 알아들을까요?`);
+}
+$('pCards').addEventListener('click',ev=>{const b=ev.target.closest('[data-pk]');if(!b)return;useGen(b.dataset.pk);gen=b.dataset.pk;origin='today';openPuzzle(+b.dataset.pi)});
 let meCb=null,mePick=null;
 function openMe(cb){meCb=cb;mePick=me;renderMe();showModal('meModal')}
 function renderMe(){$('meList').innerHTML=GENS.map(g=>`<button class="opt" role="radio" aria-checked="${mePick===g.id}" data-me="${g.id}"><span class="radio"></span><span class="tx"><span class="a">${esc(g.a)}</span><span class="b">${esc(g.b)}</span></span></button>`).join('');$('meOk').disabled=!mePick}
@@ -920,7 +1015,7 @@ function fromHash(){const m=/^#p-([a-z]+)-(\d+)(?:-v-(\d+)-([a-z]+)-(\d+))?$/.ex
   return true}
 window.addEventListener('hashchange',fromHash);
 {let seen=null;try{seen=localStorage.getItem('babeltap.seen')}catch(_){}
- if(!fromHash()&&seen)goTab('today')}
+ if(!fromHash()&&seen){if(!me||!want)openOnboard();else goTab('today')}}
 }
 </script>
 </body>
