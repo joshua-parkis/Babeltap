@@ -122,13 +122,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 
 <style>
 .boardwrap{padding:0 16px}
-.board{padding:8px 4px}
-.grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:0}
-.sq{aspect-ratio:1;position:relative;display:grid;place-items:center;border:0 solid var(--gridline)}
-.sq.bt{border-top-width:1px}.sq.bl{border-left-width:1px}.sq.br{border-right-width:1px}.sq.bb{border-bottom-width:1px}
+.board{padding:8px 0}
+.grid{display:grid;grid-template-columns:repeat(10,var(--s,34px));grid-auto-rows:var(--s,34px);gap:0;width:calc(var(--s,34px)*10 + 1px);margin-left:var(--ml,0px)}
+/* 칸마다 1px 테두리를 두르고 오른쪽·아래로 1px 겹쳐서, 맞닿는 선이 정확히 한 줄로 겹치게 한다 */
+.sq{width:calc(var(--s,34px) + 1px);height:calc(var(--s,34px) + 1px);position:relative;display:grid;place-items:center;box-sizing:border-box}
+.sq.c{border:1px solid var(--gridline)}
+.sq.c.ok{border-color:var(--gridline)}
 .paper .board{background:var(--paper);border:1.5px solid var(--gridline);padding:0;border-radius:2px}
 .paper .sq.e{background:var(--block)}
-.sq.c{font-size:clamp(15px,4.6vw,20px);font-weight:600;background:var(--paper);transition:background .2s}
+.sq.c{font-size:calc(var(--s,34px)*.52);font-weight:600;background:var(--paper);transition:background .2s}
 .sq.c .n,.sq.c .ch{transition:opacity .3s}
 .modern .grid:not(.shown) .sq.c{border-color:transparent;background:transparent}
 .paper .grid:not(.shown) .sq.c{background:var(--block)}
@@ -496,7 +498,7 @@ function render(){
     const cls=['sq','c',bd,wc.has(k)&&!pv&&!okCells.has(k)?'word':'',curCell===k?'cur':'',okCells.has(k)?'ok':'',pv?'pv':''].join(' ');
     h+=`<button class="${cls}" data-k="${k}" style="--i:${i++}" aria-label="${r+1}행 ${c+1}열${v?' '+esc(v):' 빈칸'}">${nums[k]?`<span class="n">${nums[k]}</span>`:''}<span class="ch">${esc(v)}</span></button>`;
   }
-  const g=$('grid');g.innerHTML=h;g.classList.toggle('shown',st.shown);
+  const g=$('grid');g.innerHTML=h;g.classList.toggle('shown',st.shown);fitGrid();
   g.classList.toggle('static',!!st.anim);
   const nd=st.done.filter(Boolean).length,filled=nd;
   $('count').textContent=st.solved?'완성한 퍼즐이에요 · 단어를 누르면 이야기를 다시 볼 수 있어요':`${nd} / ${b.entries.length} 단어 맞힘`;
@@ -507,6 +509,19 @@ function render(){
   $('tip').hidden=!st.shown||filled>0||st.solved;
 }
 let preview={};
+// 칸 크기를 정수 px로 맞추고, 판의 시작점도 정수 px에 오도록 보정 (선이 번지거나 어긋나지 않게)
+function fitGrid(){
+  const g=$('grid'),box=g.parentElement;if(!box)return;
+  const w=box.clientWidth;if(!w)return;
+  const sz=Math.max(22,Math.min(48,Math.floor((w-1)/10)));
+  g.style.setProperty('--s',sz+'px');
+  const ml=Math.floor((w-(sz*10+1))/2);g.style.setProperty('--ml',ml+'px');
+  g.style.translate='0 0';
+  const r=g.getBoundingClientRect(),fx=r.left-Math.round(r.left),fy=r.top-Math.round(r.top);
+  if(fx||fy)g.style.translate=`${-fx}px ${-fy}px`;
+}
+try{new ResizeObserver(()=>fitGrid()).observe(document.querySelector('.board'))}catch(_){}
+window.addEventListener('resize',fitGrid);
 
 $('grid').addEventListener('click',ev=>{
   const t=ev.target.closest('.sq.c');if(!t)return;
