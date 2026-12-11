@@ -412,6 +412,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
     <button type="button" class="hintbtn" id="hintBtn">힌트 보기</button>
   </div>
   <div class="slots" id="slots" aria-hidden="true"></div>
+  <div class="wline" id="wline" aria-hidden="true"></div>
   <form class="row" id="form" autocomplete="off">
     <label class="field" id="field"><input id="ans" type="text" inputmode="text" lang="ko" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="정답 입력"><span class="len" id="len">0/4</span></label>
     <button class="enter" id="enter" type="submit" disabled>입력</button>
@@ -470,6 +471,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
   <button class="cta" id="doneNext" style="margin-top:14px">다음 퍼즐</button>
   <button class="cta ghost" id="doneList">목록으로</button>
 </div>
+<div class="flip" id="flip" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal" id="storyModal" role="dialog" aria-modal="true" aria-labelledby="smWord">
   <button class="mx" type="button" aria-label="닫기" data-close="storyModal"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
@@ -718,6 +720,27 @@ body{background:radial-gradient(120% 60% at 0% 0%,#3B3546 0,transparent 60%),rad
 .dc .prog{width:100%;height:5px;margin-top:4px;background:rgba(42,41,46,.15)}.dc .prog i{background:#2A292E}
 .gc .vname::after{content:attr(data-a);}
 
+/* 정답: 카드 확대 + 음절별 뒤집기 */
+.flip{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;gap:var(--fg,10px);pointer-events:none;background:rgba(20,18,26,0);transition:background .25s}
+.flip.on{background:rgba(20,18,26,.55)}
+.flip .fc{width:var(--fw,80px);height:calc(var(--fw,80px)*1.18);perspective:700px;opacity:0;transform:scale(.34);animation:fcIn .26s cubic-bezier(.2,.9,.3,1.25) forwards;animation-delay:calc(var(--k)*40ms)}
+.flip .fi{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:fcFlip .34s cubic-bezier(.4,.1,.3,1) forwards;animation-delay:calc(220ms + var(--k)*110ms)}
+.flip .fi>span{position:absolute;inset:0;border-radius:16px;display:grid;place-items:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;font-family:"Jua";font-size:calc(var(--fw,80px)*.56)}
+.flip .bk{background:#fff;box-shadow:0 6px 0 #CFCBE0;color:#3A3550}
+.flip .fr{background:var(--yel,#FFD93D);color:#2A292E;box-shadow:0 6px 0 #C9A51E;transform:rotateY(180deg)}
+@keyframes fcIn{to{opacity:1;transform:scale(1)}}
+@keyframes fcFlip{from{transform:rotateY(0)}to{transform:rotateY(180deg)}}
+.flip .ok{position:absolute;left:0;right:0;top:calc(50% + var(--fw,80px)*.59 + 26px);text-align:center;font-family:"Jua";font-size:26px;color:var(--yel,#FFD93D);opacity:0;transform:translateY(8px);transition:.25s}
+.flip .ok.on{opacity:1;transform:none}
+/* 오답: 빨간 스트로크가 좌우로 빠르게 */
+.wline{position:relative;height:3px;margin:-6px auto 10px;width:calc(var(--sl,4)*40px);overflow:hidden;border-radius:2px;opacity:0}
+.wline::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;border-radius:2px;background:var(--red,#E5484D)}
+.wline.on{opacity:1;animation:wlFade .6s linear forwards}.wline.on::after{animation:wlZip .15s ease-in-out 4 alternate}
+@keyframes wlZip{from{transform:translateX(0)}to{transform:translateX(122%)}}
+@keyframes wlFade{0%,80%{opacity:1}100%{opacity:0}}
+.slots.bad span{box-shadow:inset 0 0 0 2.5px var(--red,#E5484D),0 3px 0 #CFCBE0!important;animation:shake .4s cubic-bezier(.36,.07,.19,.97)}
+@media (prefers-reduced-motion:reduce){.flip .fc{animation:none;opacity:1;transform:none}.flip .fi{animation:none;transform:rotateY(180deg)}.wline.on::after,.slots.bad span{animation:none}}
+
 /* 말 도감: 신용카드형 카드 */
 .dexgrid{grid-template-columns:minmax(0,1fr)!important;gap:14px!important;padding:4px 20px 24px!important}
 .cc{position:relative;display:block;width:100%;aspect-ratio:1.586;border-radius:18px;overflow:hidden;color:#fff;text-align:left;padding:0;
@@ -733,11 +756,11 @@ body{background:radial-gradient(120% 60% at 0% 0%,#3B3546 0,transparent 60%),rad
 .cc .chip::after{content:"";position:absolute;inset:0 38%;border-left:1px solid rgba(120,90,20,.45);border-right:1px solid rgba(120,90,20,.45)}
 .cc .nfc{position:absolute;left:24.5%;top:31.5%;width:6.5%;opacity:.85}
 .cc .nfc path{fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round}
-.cc .w{position:absolute;left:6.5%;right:34%;top:50%;font-family:"Jua";font-size:clamp(28px,9vw,40px);line-height:1.05;text-shadow:0 1px 0 rgba(0,0,0,.18),0 -1px 0 rgba(255,255,255,.25);word-break:keep-all}
-.cc .no{position:absolute;left:6.5%;bottom:8%;font:600 12px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.14em;opacity:.9}
+.cc .w{position:absolute;left:6.5%;right:34%;top:38%;font-family:"Jua";font-size:clamp(28px,9vw,40px);line-height:1.05;text-shadow:0 1px 0 rgba(0,0,0,.18),0 -1px 0 rgba(255,255,255,.25);word-break:keep-all}
+.cc .no{position:absolute;left:6.5%;bottom:9%;font-size:12px;font-weight:700;padding:5px 11px;border-radius:999px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85)}
 .cc .no small{display:block;font:700 10px/1.4 Pretendard,sans-serif;letter-spacing:.06em;opacity:.8}
 .cc .ani{position:absolute;right:3%;bottom:-6%;height:62%;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}
-.cc .ic{position:absolute;right:7%;top:28%;width:13%;aspect-ratio:1;opacity:.9}
+.cc .ic{position:absolute;left:6.5%;top:20%;width:11%;aspect-ratio:1;opacity:.95}
 .cc .ic svg{width:100%;height:100%;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.cc .ic .f{fill:#fff}.cc .ic .h{fill:rgba(255,255,255,.4)}
 .cc.lk{background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 10px,transparent 10px 20px),#34323A;box-shadow:inset 0 0 0 2px rgba(255,255,255,.16);display:grid;place-items:center;aspect-ratio:3.2;cursor:default}
 .cc.lk::before,.cc.lk::after{display:none}
@@ -926,7 +949,9 @@ function render(){
   const wc=new Set(cur?cellsOf(cur).map(([r,c])=>key(r,c)):[]);
   const okCells=new Set();b.entries.forEach((e,i)=>{if(st.done[i])cellsOf(e).forEach(([r,c])=>okCells.add(key(r,c)))});
   let h='',i=0;
-  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+  const ks=Object.keys(S).map(k=>k.split(',').map(Number));const r0=Math.min(...ks.map(x=>x[0])),r1=Math.max(...ks.map(x=>x[0])),c0=Math.min(...ks.map(x=>x[1])),c1=Math.max(...ks.map(x=>x[1]));
+  const g0=$('grid');g0.dataset.cols=c1-c0+1;g0.dataset.rows=r1-r0+1;g0.style.gridTemplateColumns=`repeat(${c1-c0+1},var(--s,34px))`;
+  for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
     const k=key(r,c);
     const paper=$('play').classList.contains('paper');
     const has=(rr,cc)=>rr>=0&&cc>=0&&rr<N&&cc<N&&!!S[key(rr,cc)];
@@ -952,10 +977,11 @@ let preview={};
 function fitGrid(){
   const g=$('grid'),box=g.parentElement;if(!box)return;
   const w=box.clientWidth;if(!w)return;
-  const gap=w<380?3:4;g.style.setProperty('--gap',gap+'px');
-  const sz=Math.max(22,Math.min(48,Math.floor((w-9*gap)/10)));
+  const cols=+g.dataset.cols||10,rows=+g.dataset.rows||10,side=8,gap=cols>=9?3:5;g.style.setProperty('--gap',gap+'px');
+  const maxH=Math.max(220,innerHeight*.46);
+  const sz=Math.max(24,Math.min(64,Math.floor((w-2*side-(cols-1)*gap)/cols),Math.floor((maxH-(rows-1)*gap)/rows)));
   g.style.setProperty('--s',sz+'px');
-  const ml=Math.floor((w-(sz*10+9*gap))/2);g.style.setProperty('--ml',ml+'px');
+  const ml=Math.floor((w-(sz*cols+(cols-1)*gap))/2);g.style.setProperty('--ml',ml+'px');
   g.style.translate='0 0';
   const r=g.getBoundingClientRect(),fx=r.left-Math.round(r.left),fy=r.top-Math.round(r.top);
   if(fx||fy)g.style.translate=`${-fx}px ${-fy}px`;
@@ -1066,16 +1092,24 @@ $('form').addEventListener('submit',ev=>{
   const st=state[bi],idx=BOARDS[bi].entries.indexOf(cur),guess=[...ans.value].join('');
   if(guess===cur.answer){
     cellsOf(cur).forEach(([r,c],i)=>{st.val[key(r,c)]=cur.answer[i]});st.done[idx]=true;collect(dk,cur.answer);save();beep(true);buzz(15);
-    preview={};render();showStory(cur,true);
+    preview={};render();const e0=cur;ans.blur();flipCards(e0.answer,()=>showStory(e0,true));
   }else{
     st.wrongs[idx]++;save();beep(false);buzz([40,30,40]);
     const row=$('form');row.classList.remove('shake');void row.offsetWidth;row.classList.add('shake');
-    $('field').classList.add('wrong');$('msg').textContent='아쉬워요, 다시 생각해 보세요';$('msg').className='msg';
+    $('field').classList.add('wrong');const sl=$('slots'),wl=$('wline');sl.classList.remove('bad');wl.classList.remove('on');void sl.offsetWidth;sl.classList.add('bad');wl.style.setProperty('--sl',cur.answer.length);wl.classList.add('on');setTimeout(()=>{sl.classList.remove('bad')},650);$('msg').textContent='아쉬워요, 다시 생각해 보세요';$('msg').className='msg';
     if(!$('hintBtn').hidden)$('hintBtn').classList.add('pulse');
     setTimeout(()=>{try{ans.select()}catch(_){}},50);
   }
 });
 ans.addEventListener('input',()=>$('field').classList.remove('wrong'));
+function flipCards(w,done){
+  const f=$('flip'),ch=[...w],L=ch.length,gap=L>5?6:10,vw=Math.min(innerWidth,520);
+  const fw=Math.min(96,Math.floor((vw-40-gap*(L-1))/L));f.style.setProperty('--fw',fw+'px');f.style.setProperty('--fg',gap+'px');
+  f.innerHTML=ch.map((c,k)=>`<div class="fc" style="--k:${k}"><div class="fi" style="--k:${k}"><span class="bk"></span><span class="fr">${esc(c)}</span></div></div>`).join('')+'<div class="ok">정답!</div>';
+  requestAnimationFrame(()=>f.classList.add('on'));
+  const t=220+L*110+340;setTimeout(()=>f.querySelector('.ok').classList.add('on'),t-120);
+  setTimeout(()=>{f.classList.remove('on');f.innerHTML='';done&&done()},t+520);
+}
 function showStory(e,fresh){
   stopTTS();ans.blur();
   const ic=ICONS[ICON_OF[e.answer]]||ICONS[CAT_ICON[dk]];
@@ -1277,8 +1311,8 @@ function getDex(){try{return JSON.parse(localStorage.getItem('babeltap.dex')||'{
 function collect(k,w){const d=getDex();(d[k]=d[k]||{})[w]=1;try{localStorage.setItem('babeltap.dex',JSON.stringify(d))}catch(_){}}
 let dexCat='grand';
 function allWords(k){const seen=new Map();DATA[k].forEach(b=>b.entries.forEach(e=>{if(!seen.has(e.answer))seen.set(e.answer,e)}));return [...seen.values()]}
-function ccFace(g,e){const ws=allWords(g),i=ws.findIndex(x=>x.answer===e.answer)+1,ic=ICONS[ICON_OF[e.answer]]||ICONS[CAT_ICON[g]],L=LORE[e.answer],chip=CATS.find(x=>x.id===g).chip;
-  return `<span class="ct"><span class="brand">Babeltap</span><span class="gn">${esc(chip)}</span></span><span class="chip"></span><svg class="nfc" viewBox="0 0 20 24" aria-hidden="true"><path d="M5 6c3 3.5 3 8.5 0 12M10 3c5 5 5 13 0 18M15 0.5c6.5 6.5 6.5 16.5 0 23"/></svg>${ic?`<span class="ic" aria-hidden="true"><svg viewBox="0 0 48 48">${ic}</svg></span>`:''}<span class="w">${esc(e.answer)}</span><span class="no"><small>${L?'이야기 '+(L.eras.length+1)+'편':'이야기 1편'}</small>${String(i).padStart(4,'0')}&nbsp;&nbsp;${String(ws.length).padStart(4,'0')}</span><img class="ani" src="img/ani-${g}.webp" alt="">`}
+function ccFace(g,e){const ic=ICONS[ICON_OF[e.answer]]||ICONS[CAT_ICON[g]],L=LORE[e.answer],chip=CATS.find(x=>x.id===g).chip;
+  return `<span class="ct"><span class="gn">${esc(chip)}의 말</span></span>${ic?`<span class="ic" aria-hidden="true"><svg viewBox="0 0 48 48">${ic}</svg></span>`:''}<span class="w">${esc(e.answer)}</span><span class="no">${L?'말의 뿌리 · 시대별 이야기 '+L.eras.length+'편':'이야기 1편'}</span><img class="ani" src="img/ani-${g}.webp" alt="">`}
 function renderDex(){
   const d=getDex(),gens=GENS.filter(g=>g.on);
   const tot=gens.reduce((a,g)=>a+allWords(g.id).length,0),got=gens.reduce((a,g)=>a+allWords(g.id).filter(e=>d[g.id]&&d[g.id][e.answer]).length,0);
