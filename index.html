@@ -720,6 +720,15 @@ body{background:radial-gradient(120% 60% at 0% 0%,#3B3546 0,transparent 60%),rad
 .dc .meta span{font-size:12px;color:#4a4458}
 .dc .prog{width:100%;height:5px;margin-top:4px;background:rgba(42,41,46,.15)}.dc .prog i{background:#2A292E}
 .gc .vname::after{content:attr(data-a);}
+
+/* 도감 동물 카드: 세로 목록 */
+.dexsum{flex-direction:column!important;overflow:visible!important;scroll-snap-type:none!important;gap:12px!important;padding:14px 20px 18px!important}
+.dc{width:100%!important;flex-direction:row!important;align-items:center!important;min-height:96px;border-radius:22px!important;scroll-snap-align:none}
+.dc[aria-pressed=true]{transform:none}
+.dc img{order:2;height:104px;margin:-18px 6px -4px 0;flex:none}
+.dc .vn{position:static;writing-mode:horizontal-tb;transform:none;order:0;font-size:13px;display:none}
+.dc .meta{order:1;flex:1;min-width:0;padding:14px 4px 14px 18px}
+.dc .meta b::after{content:" · " attr(data-a);font-size:14px;color:#4a4458}
 </style>
 <script>
 {
@@ -1234,7 +1243,7 @@ function renderDex(){
   const tot=gens.reduce((a,g)=>a+allWords(g.id).length,0),got=gens.reduce((a,g)=>a+allWords(g.id).filter(e=>d[g.id]&&d[g.id][e.answer]).length,0);
   $('dexTotal').textContent=`모은 말 ${got} / ${tot}`;
   $('dexTabs').innerHTML=gens.map(g=>{const ws=allWords(g.id),n=ws.filter(e=>d[g.id]&&d[g.id][e.answer]).length,lv=n>=ws.length?'완성':n>=ws.length/2?'친해짐':n>0?'만남':'아직 잠자는 중';
-    return `<button class="dc ${n?'':'lock'}" data-g="${g.id}" aria-pressed="${g.id===dexCat}" style="${gcv(g.id)}"><span class="vn">${esc(ANIMAL[g.id])}</span><img src="img/ani-${g.id}.webp" alt=""><span class="meta"><b>${esc(g.chip)}</b><span>${n} / ${ws.length} · ${lv}</span><span class="prog"><i style="width:${n/ws.length*100}%"></i></span></span></button>`}).join('');$('dex').setAttribute('style',gcv(dexCat));
+    return `<button class="dc ${n?'':'lock'}" data-g="${g.id}" aria-pressed="${g.id===dexCat}" style="${gcv(g.id)}"><span class="vn">${esc(ANIMAL[g.id])}</span><img src="img/ani-${g.id}.webp" alt=""><span class="meta"><b data-a="${esc(ANIMAL[g.id])}">${esc(g.chip)}</b><span>${n} / ${ws.length} · ${lv}</span><span class="prog"><i style="width:${n/ws.length*100}%"></i></span></span></button>`}).join('');$('dex').setAttribute('style',gcv(dexCat));
   const ws=allWords(dexCat),mine=ws.filter(e=>d[dexCat]&&d[dexCat][e.answer]);
   $('dexBar').innerHTML=`<div class="t"><span>${esc(ANIMAL[dexCat])}가 모은 ${esc(CATS.find(x=>x.id===dexCat).chip)}의 말</span><span><b>${mine.length}</b> / ${ws.length}</span></div><div class="prog"><i style="width:${mine.length/ws.length*100}%"></i></div>`;
   const ic=e=>ICONS[ICON_OF[e.answer]]||ICONS[CAT_ICON[dexCat]];
@@ -1242,7 +1251,7 @@ function renderDex(){
     mine.map(e=>`<button class="dw" data-w="${esc(e.answer)}" style="${gcv(dexCat)}"><span class="tx"><span class="kk">${esc(CATS.find(x=>x.id===dexCat).chip)}의 말</span><b>${esc(e.answer)}</b><span class="pl">이야기 보기</span></span><span class="i"><svg viewBox="0 0 48 48">${ic(e)}</svg></span></button>`).join('')+
     (ws.length>mine.length?`<div class="dw lk"><span class="q">?</span><b>아직 못 만난 말 ${ws.length-mine.length}개</b></div>`:'');
 }
-$('dexTabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;dexCat=b.dataset.g;renderDex();b.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})});
+$('dexTabs').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;dexCat=b.dataset.g;renderDex();$('dexBar').scrollIntoView({behavior:'smooth',block:'start'})});
 $('dexGrid').addEventListener('click',ev=>{const b=ev.target.closest('.dw[data-w]');if(!b)return;const e=allWords(dexCat).find(x=>x.answer===b.dataset.w);if(!e)return;
   const ic=ICONS[ICON_OF[e.answer]]||ICONS[CAT_ICON[dexCat]];$('smIc').innerHTML=`<svg viewBox="0 0 48 48">${ic}</svg>`;$('smCat').textContent=CATS.find(x=>x.id===dexCat).chip+'의 말';$('smWord').textContent=e.answer;$('smTx').textContent=e.story||e.hint;showModal('storyModal')});
 $('smClose').onclick=()=>hideModal('storyModal');
